@@ -30,7 +30,11 @@ DEFAULT_QUESTIONS = ["Summarize the main topics of this document.",
 @st.cache_resource(show_spinner="Loading the search model and connecting (the first start takes about a minute)…")
 def resources():
     if not S.fake and not S.nvidia_api_key:
-        raise RuntimeError("NVIDIA_API_KEY is missing. Add it to the app's secrets.")
+        from rag import config
+        seen = ", ".join(config.secret_names()) or "none"
+        why = f" Reading secrets failed with {config.SECRETS_ERROR}." if config.SECRETS_ERROR else ""
+        raise RuntimeError(f"NVIDIA_API_KEY is missing. Add it to the app's secrets. "
+                           f"Secret names the app can see: {seen}.{why}")
     emb, model_name = get_embeddings(S)
     client = store.get_client(S)
     store.ensure_collections(client, S, model_name, len(emb.embed_query("dimension probe")))

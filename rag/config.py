@@ -9,14 +9,29 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+SECRETS_ERROR: str | None = None     # why Streamlit secrets could not be read, if they could not
+
+
 def secret(name: str, default: str | None = None) -> str | None:
+    global SECRETS_ERROR
     try:
         import streamlit as st
-        if name in st.secrets:
-            return str(st.secrets[name])
-    except Exception:  # noqa: BLE001 - no secrets file locally, or not running under Streamlit
-        pass
-    return os.getenv(name, default)
+        value = st.secrets.get(name)
+        if value is not None and str(value).strip():
+            return str(value).strip()
+    except Exception as e:  # noqa: BLE001 - no secrets file locally, or not running under Streamlit
+        SECRETS_ERROR = f"{type(e).__name__}: {e}"[:200]
+    value = os.getenv(name, default)
+    return value.strip() if isinstance(value, str) else value
+
+
+def secret_names() -> list[str]:
+    """Names (never values) of the secrets the app can see, for the start-up error message."""
+    try:
+        import streamlit as st
+        return sorted(str(k) for k in st.secrets.keys())
+    except Exception:  # noqa: BLE001
+        return []
 
 
 def _int(name: str, default: int) -> int:
