@@ -3,7 +3,7 @@
 Run locally:  streamlit run streamlit_app.py
 Secrets (Streamlit Cloud > App settings > Secrets, or a local .env):
   NVIDIA_API_KEY, QDRANT_URL, QDRANT_API_KEY   (required in the cloud)
-  NVIDIA_EMBED_MODEL, NVIDIA_CHAT_MODEL, SAMPLE_QUESTIONS, GITHUB_URL   (optional)
+  EMBED_PROVIDER (local|nvidia), LOCAL_EMBED_MODEL, NVIDIA_EMBED_MODEL, NVIDIA_CHAT_MODEL, SAMPLE_QUESTIONS, GITHUB_URL   (optional)
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ DEFAULT_QUESTIONS = ["Summarize the main topics of this document.",
 
 
 # ------------------------------------------------------------------ setup
-@st.cache_resource(show_spinner="Connecting to the knowledge base…")
+@st.cache_resource(show_spinner="Loading the search model and connecting (the first start takes about a minute)…")
 def resources():
     if not S.fake and not S.nvidia_api_key:
         raise RuntimeError("NVIDIA_API_KEY is missing. Add it to the app's secrets.")
@@ -137,7 +137,7 @@ with st.sidebar:
         st.markdown(
             "1. **Parse**: the PDF is read with its headings, sub-sections and tables.\n"
             "2. **Chunk**: text is split by section; each piece keeps its heading path; tables stay whole.\n"
-            "3. **Embed**: NVIDIA embeddings turn each piece into a vector, stored in Qdrant.\n"
+            "3. **Embed**: an open embedding model (BAAI bge-base) turns each piece into a vector, stored in Qdrant.\n"
             "4. **Retrieve**: your question finds the 5 most relevant pieces.\n"
             "5. **Answer**: an NVIDIA LLM answers **only** from those pieces, citing them as [1], [2]...")
     st.caption(f"🔒 Your uploads are visible only to you and are deleted after {S.ttl_hours} hours. "

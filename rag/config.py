@@ -26,6 +26,9 @@ def _int(name: str, default: int) -> int:
 @dataclass(frozen=True)
 class Settings:
     nvidia_api_key: str | None = field(default_factory=lambda: secret("NVIDIA_API_KEY"))
+    # "local" = a Hugging Face model running inside the app (free, no API calls); "nvidia" = NVIDIA hosted embeddings
+    embed_provider: str = field(default_factory=lambda: secret("EMBED_PROVIDER", "local").lower())
+    local_embed_model: str = field(default_factory=lambda: secret("LOCAL_EMBED_MODEL", "BAAI/bge-base-en-v1.5"))
     embed_model: str = field(default_factory=lambda: secret("NVIDIA_EMBED_MODEL", "nvidia/nemotron-3.5-embed-1b"))
     chat_model: str = field(default_factory=lambda: secret("NVIDIA_CHAT_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b"))
     qdrant_url: str | None = field(default_factory=lambda: secret("QDRANT_URL"))

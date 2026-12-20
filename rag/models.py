@@ -1,4 +1,4 @@
-"""NVIDIA embeddings + chat model, and offline stand-ins for tests (RAG_FAKE=1)."""
+"""Embeddings (local Hugging Face model or NVIDIA), NVIDIA chat model, and offline stand-ins for tests (RAG_FAKE=1)."""
 from __future__ import annotations
 
 import hashlib
@@ -40,9 +40,29 @@ class FakeLLM:
         return type("Msg", (), {"content": content})()
 
 
+class LocalEmbeddings(Embeddings):
+    """A Hugging Face embedding model run on CPU with ONNX (fastembed). Downloaded once, then cached.
+    Queries and passages are embedded differently (bge adds its search instruction to queries)."""
+
+    def __init__(self, model: str):
+        import os
+        from fastembed import TextEmbedding
+        cache = os.path.join(os.path.expanduser("~"), ".cache", "fastembed")
+        self.model = TextEmbedding(model_name=model, cache_dir=cache)
+
+    def embed_documents(self, texts):
+        return [v.tolist() for v in self.model.passage_embed(list(texts), batch_size=16)]
+
+    def embed_query(self, text):
+        return next(iter(self.model.query_embed(text))).tolist()
+
+
 def get_embeddings(s: Settings):
+    """Returns (embeddings, model name). The name is stored with the index so models are never mixed."""
     if s.fake:
         return FakeEmbeddings(), "fake-hash-512"
+    if s.embed_provider == "local":
+        return LocalEmbeddings(s.local_embed_model), f"local:{s.local_embed_model}"
     from langchain_nvidia_ai_endpoints import NVIDIAEmbeddings
     return NVIDIAEmbeddings(model=s.embed_model, api_key=s.nvidia_api_key, truncate="END"), s.embed_model
 
