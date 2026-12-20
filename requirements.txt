@@ -1,0 +1,9 @@
+# Streamlit Cloud installs these for streamlit_app.py (versions tested together)
+streamlit==1.68.0
+pymupdf==2.2
+pymupdf4llm==2.2
+langchain-core==1.9.1
+langchain-nvidia-ai-endpoints==1.5.0
+langchain-qdrant==1.2.0
+qdrant-client==1.15.1
+python-dotenv==1.2.3

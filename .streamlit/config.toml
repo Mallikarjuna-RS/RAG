@@ -1,0 +1,11 @@
+[server]
+maxUploadSize = 20          # MB; matches MAX_UPLOAD_MB
+
+[theme]
+primaryColor = "#4F46E5"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

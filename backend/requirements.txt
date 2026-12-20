@@ -1,0 +1,12 @@
+# Full local pipeline: Docling parsing + indexing + FastAPI (see backend/README.md)
+docling==2.156.0
+docling-core==2.109.0
+rank-bm25==0.2.2
+langchain-core==1.9.1
+langchain-nvidia-ai-endpoints==1.5.0
+langchain-qdrant==1.2.0
+qdrant-client==1.15.1
+fastapi==0.168.1
+uvicorn==0.58.0
+python-multipart
+python-dotenv==1.2.4

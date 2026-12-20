@@ -1,0 +1,122 @@
+"""Qdrant storage for many documents and many visitors.
+
+Two collections:
+  chunks    : one point per chunk (vector + metadata: doc_id, owner, doc_name, headings, pages, ...)
+  documents : one small point per document (the list shown in the sidebar)
+
+Privacy: every chunk carries an `owner`. Searches are always filtered to the visitor's own
+documents plus the shared sample (owner = "public"), so visitors never see each other's uploads.
+Uploads expire after `ttl_hours` and are deleted by cleanup_expired().
+"""
+from __future__ import annotations
+
+import time
+import uuid
+
+from qdrant_client import QdrantClient
+from qdrant_client.models import (Distance, FieldCondition, Filter, MatchAny, MatchValue, PayloadSchemaType,
+                                  PointStruct, Range, VectorParams)
+
+from .config import PUBLIC, Settings
+
+MANIFEST_ID = str(uuid.uuid5(uuid.NAMESPACE_URL, "docrag:manifest"))
+
+
+def get_client(s: Settings) -> QdrantClient:
+    if s.qdrant_url:
+        return QdrantClient(url=s.qdrant_url, api_key=s.qdrant_api_key, timeout=60)
+    return QdrantClient(path=s.qdrant_path)          # local folder (development / tests)
+
+
+def point_id(chunk_id: str) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, chunk_id))
+
+
+def ensure_collections(client: QdrantClient, s: Settings, model_name: str, dim: int) -> None:
+    """Create both collections on first run; refuse to mix vectors from a different embedding model."""
+    if not client.collection_exists(s.chunks_collection):
+        client.create_collection(s.chunks_collection, vectors_config=VectorParams(size=dim, distance=Distance.COSINE))
+    if not client.collection_exists(s.registry_collection):
+        client.create_collection(s.registry_collection, vectors_config=VectorParams(size=1, distance=Distance.DOT))
+    # Qdrant Cloud refuses filters on un-indexed fields, so index every field we filter on
+    for coll, key, typ in [(s.chunks_collection, "metadata.owner", PayloadSchemaType.KEYWORD),
+                           (s.chunks_collection, "metadata.doc_id", PayloadSchemaType.KEYWORD),
+                           (s.chunks_collection, "metadata.uploaded_at", PayloadSchemaType.FLOAT),
+                           (s.registry_collection, "owner", PayloadSchemaType.KEYWORD),
+                           (s.registry_collection, "doc_id", PayloadSchemaType.KEYWORD),
+                           (s.registry_collection, "kind", PayloadSchemaType.KEYWORD),
+                           (s.registry_collection, "uploaded_at", PayloadSchemaType.FLOAT)]:
+        try:
+            client.create_payload_index(coll, key, typ)
+        except Exception:  # noqa: BLE001 - already exists, or local mode (indexes not needed there)
+            pass
+    found = client.retrieve(s.registry_collection, [MANIFEST_ID], with_payload=True)
+    if not found:
+        client.upsert(s.registry_collection, [PointStruct(id=MANIFEST_ID, vector=[0.0],
+                                                          payload={"kind": "manifest", "model": model_name, "dim": dim})])
+    elif (found[0].payload.get("model"), found[0].payload.get("dim")) != (model_name, dim):
+        raise RuntimeError(f"Index was built with {found[0].payload.get('model')} but the app uses {model_name}. "
+                           f"Use the same NVIDIA_EMBED_MODEL, or a new QDRANT_COLLECTION name.")
+
+
+# ------------------------------------------------------------------ filters
+def visible_filter(owner: str, doc_ids: list[str] | None = None) -> Filter:
+    """What a visitor may search: their own chunks + the public sample (optionally narrowed to some docs)."""
+    must = [FieldCondition(key="metadata.owner", match=MatchAny(any=[owner, PUBLIC]))]
+    if doc_ids:
+        must.append(FieldCondition(key="metadata.doc_id", match=MatchAny(any=doc_ids)))
+    return Filter(must=must)
+
+
+def _doc_chunks(doc_id: str) -> Filter:
+    return Filter(must=[FieldCondition(key="metadata.doc_id", match=MatchValue(value=doc_id))])
+
+
+# --------------------------------------------------------------- registry
+def register(client: QdrantClient, s: Settings, doc: dict) -> None:
+    client.upsert(s.registry_collection, [PointStruct(id=point_id("doc:" + doc["doc_id"]), vector=[0.0],
+                                                      payload={"kind": "doc", **doc})])
+
+
+def list_documents(client: QdrantClient, s: Settings, owner: str) -> list[dict]:
+    flt = Filter(must=[FieldCondition(key="kind", match=MatchValue(value="doc")),
+                       FieldCondition(key="owner", match=MatchAny(any=[owner, PUBLIC]))])
+    pts, _ = client.scroll(s.registry_collection, scroll_filter=flt, limit=200, with_payload=True)
+    docs = [p.payload for p in pts]
+    return sorted(docs, key=lambda d: (d["owner"] != PUBLIC, d.get("uploaded_at", 0)))
+
+
+def uploads_last_24h(client: QdrantClient, s: Settings, owner: str) -> int:
+    flt = Filter(must=[FieldCondition(key="kind", match=MatchValue(value="doc")),
+                       FieldCondition(key="owner", match=MatchValue(value=owner)),
+                       FieldCondition(key="uploaded_at", range=Range(gte=time.time() - 86400))])
+    return client.count(s.registry_collection, count_filter=flt).count
+
+
+def delete_document(client: QdrantClient, s: Settings, doc_id: str, owner: str) -> bool:
+    """Only the uploader can delete their document; the public sample can't be deleted from the UI."""
+    found = client.retrieve(s.registry_collection, [point_id("doc:" + doc_id)], with_payload=True)
+    if not found or found[0].payload.get("owner") != owner or owner == PUBLIC:
+        return False
+    client.delete(s.chunks_collection, points_selector=_doc_chunks(doc_id))
+    client.delete(s.registry_collection, points_selector=[point_id("doc:" + doc_id)])
+    return True
+
+
+def delete_chunks(client: QdrantClient, s: Settings, doc_id: str) -> None:
+    client.delete(s.chunks_collection, points_selector=_doc_chunks(doc_id))
+
+
+def cleanup_expired(client: QdrantClient, s: Settings) -> int:
+    """Delete visitor uploads older than ttl_hours (never the public sample). Returns documents removed."""
+    cutoff = time.time() - s.ttl_hours * 3600
+    old_docs = Filter(must=[FieldCondition(key="kind", match=MatchValue(value="doc")),
+                            FieldCondition(key="uploaded_at", range=Range(lt=cutoff))],
+                      must_not=[FieldCondition(key="owner", match=MatchValue(value=PUBLIC))])
+    n = client.count(s.registry_collection, count_filter=old_docs).count
+    if n:
+        client.delete(s.chunks_collection, points_selector=Filter(
+            must=[FieldCondition(key="metadata.uploaded_at", range=Range(lt=cutoff))],
+            must_not=[FieldCondition(key="metadata.owner", match=MatchValue(value=PUBLIC))]))
+        client.delete(s.registry_collection, points_selector=old_docs)
+    return n

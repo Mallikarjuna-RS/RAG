@@ -1,0 +1,46 @@
+"""Settings: read from Streamlit secrets (on Streamlit Cloud) or environment / .env (locally)."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def secret(name: str, default: str | None = None) -> str | None:
+    try:
+        import streamlit as st
+        if name in st.secrets:
+            return str(st.secrets[name])
+    except Exception:  # noqa: BLE001 - no secrets file locally, or not running under Streamlit
+        pass
+    return os.getenv(name, default)
+
+
+def _int(name: str, default: int) -> int:
+    return int(secret(name, str(default)))
+
+
+@dataclass(frozen=True)
+class Settings:
+    nvidia_api_key: str | None = field(default_factory=lambda: secret("NVIDIA_API_KEY"))
+    embed_model: str = field(default_factory=lambda: secret("NVIDIA_EMBED_MODEL", "nvidia/nemotron-3.5-embed-1b"))
+    chat_model: str = field(default_factory=lambda: secret("NVIDIA_CHAT_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b"))
+    qdrant_url: str | None = field(default_factory=lambda: secret("QDRANT_URL"))
+    qdrant_api_key: str | None = field(default_factory=lambda: secret("QDRANT_API_KEY"))
+    qdrant_path: str = field(default_factory=lambda: secret("QDRANT_PATH", "qdrant_local"))
+    chunks_collection: str = field(default_factory=lambda: secret("QDRANT_COLLECTION", "docrag_chunks"))
+    registry_collection: str = field(default_factory=lambda: secret("QDRANT_REGISTRY", "docrag_documents"))
+    # limits for public uploads (every page and question spends NVIDIA credits)
+    max_pages: int = field(default_factory=lambda: _int("MAX_PAGES", 100))
+    max_mb: int = field(default_factory=lambda: _int("MAX_UPLOAD_MB", 20))
+    max_uploads_per_day: int = field(default_factory=lambda: _int("MAX_UPLOADS_PER_DAY", 3))
+    max_questions_per_hour: int = field(default_factory=lambda: _int("MAX_QUESTIONS_PER_HOUR", 30))
+    ttl_hours: int = field(default_factory=lambda: _int("UPLOAD_TTL_HOURS", 24))
+    top_k: int = field(default_factory=lambda: _int("TOP_K", 5))
+    fake: bool = field(default_factory=lambda: secret("RAG_FAKE", "0") == "1")   # offline tests only
+
+
+PUBLIC = "public"     # owner of the preloaded sample documents, visible to every visitor

@@ -1,0 +1,10 @@
+# Only what the API needs to SERVE answers (versions = the ones tested on your Mac).
+# Docling, rank-bm25 etc. are NOT here: indexing happens on your Mac, not in the container.
+fastapi==0.168.1
+uvicorn==0.58.0
+pydantic==2.14.4
+python-dotenv==1.2.4
+langchain-core==1.9.1
+langchain-nvidia-ai-endpoints==1.5.0
+langchain-qdrant==1.2.0
+qdrant-client==1.15.1

@@ -1,0 +1,10 @@
+# never put secrets, data or the venv into the image
+.env
+.venv
+__pycache__
+qdrant_data
+*.pdf
+*.docling.json
+chunks.jsonl
+parsed*.md
+reports

@@ -1,0 +1,22 @@
+# secrets
+.env
+.streamlit/secrets.toml
+# environments / caches
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+# data and indexes (never commit documents or vectors)
+qdrant_local/
+qdrant_data/
+backend/qdrant_data/
+chunks/
+backend/chunks/
+parsed/
+backend/parsed/
+*.docling.json
+parsed_docling.md
+chunks.jsonl
+reports/
+*.pdf
+!tests/data/*.pdf

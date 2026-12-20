@@ -1,0 +1,88 @@
+# DocRAG · Chat with your PDFs
+
+A retrieval-augmented generation (RAG) app: upload a PDF, ask questions, and get answers that cite the exact section and page they came from. The answers come from NVIDIA-hosted models and the vectors are stored in Qdrant.
+
+**Live demo:** _add your Streamlit link here_
+
+## What it does
+
+- **Upload any text PDF.** Limits: 100 pages, 20 MB, 3 uploads per visitor per day.
+- **Keeps the document's structure.** Headings become section paths (for example `3 Results > 3.1 Current Density`). A table stays in one piece, or is split by rows with its header repeated in each part.
+- **Every answer cites its sources** `[1] [2]`. You can open each source to see its section, pages and text.
+- **Says so when it can't answer.** If the documents don't contain the answer, it replies *"I could not find this in the documents."* instead of guessing.
+- **Private uploads.** Each visitor sees only their own uploads plus a shared sample document. Uploads are deleted automatically after 24 hours.
+- **Checks files before using any credits.** Scanned, password-protected, oversized and non-PDF files are turned away with a clear message.
+
+## Architecture
+
+```
+PDF ──► check (pages/size/password/scanned) ──► parse (PyMuPDF4LLM: headings, tables)
+    ──► section-aware chunks (breadcrumbs, atomic tables) ──► NVIDIA embeddings (nemotron-3.5-embed-1b)
+    ──► Qdrant (payload: owner, doc_id, section, pages)
+
+Question ──► embed ──► Qdrant search filtered to (visitor's docs + public sample) ──► top-5 chunks
+         ──► NVIDIA chat model (nemotron-3.5-lightning) with a cite-or-refuse prompt ──► answer + sources
+```
+
+| Folder | Purpose |
+|---|---|
+| `streamlit_app.py` | The web UI: upload, document list, scope picker, chat with sources |
+| `rag/` | Code the app uses: parser, chunker, store (Qdrant), ingest, qa, models, config |
+| `backend/` | The original pipeline: Docling parsing, incremental indexing, a FastAPI `/ask` service, Docker files and the evaluation scripts |
+| `scripts/` | `index_sample.py` (loads the shared sample) and `keepalive.py` |
+| `tests/` | Offline tests: privacy, limits, deletion, cleanup and the UI |
+
+## Evaluation (backend, 26-question gold set on a standards document)
+
+| Retrieval | Hit@1 |
+|---|---|
+| Dense (NVIDIA embeddings) | **96.2 %** |
+| Hybrid (dense + BM25) | 80.8 % |
+| BM25 | 76.9 % |
+
+Answer quality: correct source found 25/26, correct citation 25/26, refused all 3 of 3 questions that could not be answered from the document.
+
+## Large-file behaviour (100-page PDF, 2 CPU)
+
+| Step | Result |
+|---|---|
+| Parse + chunk | 26 s → 477 chunks (163 tables) |
+| Embedding | 15 batches of 32 |
+| Peak memory | ~550–600 MB |
+| End to end | about 1 minute |
+
+Files over 100 pages are refused before parsing, so a large upload cannot crash the free hosting.
+
+## Run locally
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env              # add NVIDIA_API_KEY (+ QDRANT_URL / QDRANT_API_KEY, or leave them empty to use a local folder)
+python scripts/index_sample.py path/to/sample.pdf "Sample name"   # optional shared sample
+streamlit run streamlit_app.py
+```
+
+Offline tests (no API keys needed): `pip install pytest && pytest -q`
+
+The full Docling pipeline and the API are in `backend/`: `pip install -r backend/requirements.txt`, then `python pdfreader.py file.pdf`, `python indexing.py`, `uvicorn api:app`, or `docker compose up`.
+
+## Deploy (free)
+
+1. **Qdrant Cloud:** create a free cluster and copy its URL and API key.
+2. **Sample document:** with those values in `.env`, run `scripts/index_sample.py` once.
+3. **Streamlit Community Cloud:** create a new app from this repo with main file `streamlit_app.py` and Python 3.13. Under *Secrets*, add:
+   ```toml
+   NVIDIA_API_KEY = "nvapi-..."
+   QDRANT_URL = "https://....cloud.qdrant.io"
+   QDRANT_API_KEY = "..."
+   ```
+4. **Keep-alive:** add `QDRANT_URL` and `QDRANT_API_KEY` as GitHub Actions secrets. The `keep-alive` workflow then pings the cluster every 3 days, because free clusters are paused after a week without use.
+
+## Tech stack
+
+Streamlit · LangChain (`langchain-nvidia-ai-endpoints`, `langchain-qdrant`) · Qdrant · NVIDIA NIM · PyMuPDF4LLM · Docling · FastAPI · Docker
+
+## License note
+
+PyMuPDF / PyMuPDF4LLM are AGPL-3.0. This project is open source, which meets that licence's terms for a public demo.

@@ -1,0 +1,10 @@
+# One command to run it:  docker compose up --build
+services:
+  rag-api:
+    build: .
+    ports:
+      - "8000:8000"              # http://127.0.0.1:8000/docs on your Mac
+    env_file: .env               # API key + model names, read at run time (never baked into the image)
+    volumes:
+      - ./qdrant_data:/app/qdrant_data   # your vector index stays on your Mac
+    restart: unless-stopped

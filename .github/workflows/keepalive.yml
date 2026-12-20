@@ -1,0 +1,21 @@
+name: keep-alive
+# Free Qdrant Cloud clusters are suspended after 1 week without use; this pings it every 3 days
+# and removes visitor uploads older than 24 hours. Add QDRANT_URL and QDRANT_API_KEY as
+# repository secrets (Settings > Secrets and variables > Actions).
+on:
+  schedule:
+    - cron: "17 3 */3 * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install qdrant-client==1.15.1 python-dotenv==1.2.3
+      - run: python scripts/keepalive.py
+        env:
+          QDRANT_URL: ${{ secrets.QDRANT_URL }}
+          QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
