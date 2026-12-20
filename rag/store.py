@@ -24,7 +24,8 @@ MANIFEST_ID = str(uuid.uuid5(uuid.NAMESPACE_URL, "docrag:manifest"))
 
 def get_client(s: Settings) -> QdrantClient:
     if s.qdrant_url:
-        return QdrantClient(url=s.qdrant_url, api_key=s.qdrant_api_key, timeout=60)
+        # langchain-qdrant pins qdrant-client 1.15; the basic calls used here work on newer servers
+        return QdrantClient(url=s.qdrant_url, api_key=s.qdrant_api_key, timeout=60, check_compatibility=False)
     return QdrantClient(path=s.qdrant_path)          # local folder (development / tests)
 
 
