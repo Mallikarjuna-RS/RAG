@@ -1,5 +1,6 @@
 """Offline tests for hybrid (BM25 + dense) search, multimodal ingestion and the chat UI additions."""
 import os
+import time
 import sys
 import tempfile
 from pathlib import Path
@@ -132,3 +133,20 @@ def test_new_chat_button_clears_conversation():
     assert not at.exception and len(at.chat_message) == 0
     if old is not None:
         os.environ["QDRANT_PATH"] = old
+
+
+def test_chat_history_is_private_and_expires(env):
+    s, client, *_ = env
+    msgs = [{"role": "user", "content": "What is the Thiele modulus?"},
+            {"role": "assistant", "content": "It compares reaction and diffusion rates [1].", "sources": []}]
+    store.save_chat(client, s, "visitor-chat", "c1", msgs, created_at=time.time())
+    store.save_chat(client, s, "visitor-chat", "old", msgs, created_at=time.time() - 25 * 3600)
+    titles = [c["title"] for c in store.list_chats(client, s, "visitor-chat")]
+    assert titles == ["What is the Thiele modulus?"]                   # expired chat not listed
+    assert store.load_chat(client, s, "visitor-chat", "c1")["messages"] == msgs
+    assert store.load_chat(client, s, "intruder", "c1") is None         # private
+    assert not store.delete_chat(client, s, "intruder", "c1")
+    store.cleanup_expired(client, s)
+    assert store.load_chat(client, s, "visitor-chat", "old") is None   # removed after 24 hours
+    assert store.delete_chat(client, s, "visitor-chat", "c1")
+    assert store.list_chats(client, s, "visitor-chat") == []

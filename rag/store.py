@@ -128,8 +128,47 @@ def delete_chunks(client: QdrantClient, s: Settings, doc_id: str) -> None:
     client.delete(s.chunks_collection, points_selector=_doc_chunks(doc_id))
 
 
+# ------------------------------------------------------------------ chat history
+# Each conversation is one registry point (kind "chat"), private to its owner. "uploaded_at" holds the time the
+# chat started, so the same 24-hour cleanup that removes uploads removes chats too.
+def save_chat(client: QdrantClient, s: Settings, owner: str, chat_id: str, messages: list[dict],
+              created_at: float) -> None:
+    first = next((m["content"] for m in messages if m["role"] == "user"), "New chat")
+    title = first if len(first) <= 60 else first[:57].rstrip() + "…"
+    client.upsert(s.registry_collection, [PointStruct(id=point_id("chat:" + chat_id), vector=[0.0], payload={
+        "kind": "chat", "owner": owner, "chat_id": chat_id, "title": title, "messages": messages,
+        "uploaded_at": created_at, "updated_at": time.time()})])
+
+
+def _owner_chats(owner: str, cutoff: float) -> Filter:
+    return Filter(must=[FieldCondition(key="kind", match=MatchValue(value="chat")),
+                        FieldCondition(key="owner", match=MatchValue(value=owner)),
+                        FieldCondition(key="uploaded_at", range=Range(gte=cutoff))])
+
+
+def list_chats(client: QdrantClient, s: Settings, owner: str) -> list[dict]:
+    """The owner's chats from the last ttl_hours, newest first (titles only, not the messages)."""
+    pts, _ = client.scroll(s.registry_collection, scroll_filter=_owner_chats(owner, time.time() - s.ttl_hours * 3600),
+                           limit=100, with_payload=["chat_id", "title", "uploaded_at", "updated_at"])
+    return sorted((p.payload for p in pts), key=lambda c: c.get("updated_at", 0), reverse=True)
+
+
+def load_chat(client: QdrantClient, s: Settings, owner: str, chat_id: str) -> dict | None:
+    found = client.retrieve(s.registry_collection, [point_id("chat:" + chat_id)], with_payload=True)
+    if not found or found[0].payload.get("owner") != owner or found[0].payload.get("kind") != "chat":
+        return None                               # someone else's chat, or expired
+    return found[0].payload
+
+
+def delete_chat(client: QdrantClient, s: Settings, owner: str, chat_id: str) -> bool:
+    if load_chat(client, s, owner, chat_id) is None:
+        return False
+    client.delete(s.registry_collection, points_selector=[point_id("chat:" + chat_id)])
+    return True
+
+
 def cleanup_expired(client: QdrantClient, s: Settings) -> int:
-    """Delete visitor uploads older than ttl_hours (never the public sample). Returns documents removed."""
+    """Delete visitor uploads and chats older than ttl_hours (never the public sample). Returns documents removed."""
     cutoff = time.time() - s.ttl_hours * 3600
     old_docs = Filter(must=[FieldCondition(key="kind", match=MatchValue(value="doc")),
                             FieldCondition(key="uploaded_at", range=Range(lt=cutoff))],
@@ -140,4 +179,7 @@ def cleanup_expired(client: QdrantClient, s: Settings) -> int:
             must=[FieldCondition(key="metadata.uploaded_at", range=Range(lt=cutoff))],
             must_not=[FieldCondition(key="metadata.owner", match=MatchValue(value=PUBLIC))]))
         client.delete(s.registry_collection, points_selector=old_docs)
+    client.delete(s.registry_collection, points_selector=Filter(must=[
+        FieldCondition(key="kind", match=MatchValue(value="chat")),
+        FieldCondition(key="uploaded_at", range=Range(lt=cutoff))]))
     return n

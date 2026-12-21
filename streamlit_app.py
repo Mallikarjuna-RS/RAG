@@ -161,6 +161,40 @@ def scope_section(docs: list[dict]) -> list[str] | None:
 
 def new_chat() -> None:
     ss.messages = []
+    ss.chat_id = None                              # a new id is made when the first question is asked
+
+
+def open_chat(chat_id: str) -> None:
+    c = store.load_chat(client, S, ss.sid, chat_id)
+    if c:
+        ss.messages, ss.chat_id, ss.chat_started = c["messages"], chat_id, c["uploaded_at"]
+
+
+def remove_chat(chat_id: str) -> None:
+    store.delete_chat(client, S, ss.sid, chat_id)
+    if ss.get("chat_id") == chat_id:
+        new_chat()
+
+
+def chats_section() -> None:
+    chats = store.list_chats(client, S, ss.sid)
+    if not chats:
+        return
+    st.markdown("**Recent chats**")
+    for c in chats[:15]:
+        left, right = st.columns([6, 1], vertical_alignment="center")
+        left.button(c["title"], key=f"chat-{c['chat_id']}", on_click=open_chat, args=(c["chat_id"],),
+                    type="primary" if c["chat_id"] == ss.get("chat_id") else "tertiary", width="stretch")
+        right.button("", icon=":material/delete:", key=f"delchat-{c['chat_id']}", help="Delete this chat",
+                     on_click=remove_chat, args=(c["chat_id"],))
+
+
+# after a reload, reopen the most recent chat (chats are kept for ttl_hours)
+if not ss.get("chats_restored"):
+    ss.chats_restored = True
+    recent = store.list_chats(client, S, ss.sid)
+    if recent and not ss.messages:
+        open_chat(recent[0]["chat_id"])
 
 
 with st.sidebar:
@@ -168,6 +202,7 @@ with st.sidebar:
     st.caption("Ask questions about PDFs. Every answer cites the section and page it came from.")
     st.button("New chat", icon=":material/edit_square:", on_click=new_chat, width="stretch",
               disabled=not ss.messages, key="new-chat-sidebar")
+    chats_section()
     upload_section()
     st.divider()
     docs = store.list_documents(client, S, ss.sid)
@@ -183,8 +218,8 @@ with st.sidebar:
             "4. **Index**: each piece gets a meaning vector (BAAI bge-base) and a BM25 keyword vector in Qdrant.\n"
             "5. **Retrieve**: hybrid search (keywords + meaning, fused with RRF) finds the 5 most relevant pieces.\n"
             "6. **Answer**: an NVIDIA LLM answers **only** from those pieces, citing them as [1], [2]...")
-    st.caption(f"🔒 Your uploads are visible only to you, stay available in this browser after a reload, "
-               f"and are deleted after {S.ttl_hours} hours.")
+    st.caption(f"🔒 Your uploads and chats are visible only to you, stay available in this browser after a "
+               f"reload, and are deleted {S.ttl_hours} hours after they were created.")
     st.caption(f"[Source code on GitHub]({secret('GITHUB_URL') or 'https://github.com/Mallikarjuna-RS/RAG'})")
     if ss.get("cookie_to_set"):                    # set once; read back by st.context.cookies on the next load
         st.html(f"<script>if (!document.cookie.split('; ').some(c => c.startsWith('{COOKIE}='))) "
@@ -226,6 +261,16 @@ def ask(question: str) -> None:
         r = {"answer": "The language model is unavailable right now. Please try again in a minute.", "sources": []}
     ss.messages.append({"role": "assistant", "content": r["answer"], "sources": r["sources"],
                         "seconds": r.get("seconds")})
+    save_current_chat()
+
+
+def save_current_chat() -> None:
+    if not ss.get("chat_id"):
+        ss.chat_id, ss.chat_started = uuid.uuid4().hex, time.time()
+    try:
+        store.save_chat(client, S, ss.sid, ss.chat_id, ss.messages, ss.chat_started)
+    except Exception:  # noqa: BLE001 - history is a convenience; never break the answer
+        log.exception("saving chat failed")
 
 
 head, btn = st.columns([5, 1], vertical_alignment="bottom")
