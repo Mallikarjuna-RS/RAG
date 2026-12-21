@@ -39,15 +39,22 @@ Question ──► embed ──► Qdrant search filtered to (visitor's docs + p
 
 Embeddings run inside the app with [`BAAI/bge-base-en-v1.5`](https://huggingface.co/BAAI/bge-base-en-v1.5) (MIT, 768 dims, 0.21 GB, ONNX via fastembed). That makes search free, removes rate limits, and keeps the app working when a hosted embedding endpoint is down. Only the answer step calls NVIDIA. To use another model, set `LOCAL_EMBED_MODEL`; to use NVIDIA embeddings instead, set `EMBED_PROVIDER=nvidia` (`scripts/check_models.py` shows which NVIDIA models are up). Choose before indexing, because the index records the model that built it.
 
-## Evaluation (backend, 26-question gold set on a standards document, NVIDIA embeddings)
+## Evaluation
 
-| Retrieval | Hit@1 |
-|---|---|
-| Dense (NVIDIA embeddings) | **96.2 %** |
-| Hybrid (dense + BM25) | 80.8 % |
-| BM25 | 76.9 % |
+Measured with `scripts/evaluate.py` on 26 answerable gold questions (NIST CSF 2.0 and a 13-page research paper with equations and tables), each with a verified evidence phrase; a hit means a retrieved chunk contains that phrase. Full report: [`eval/report.md`](eval/report.md).
 
-Answer quality: correct source found 25/26, correct citation 25/26, refused all 3 of 3 questions that could not be answered from the document.
+| Retrieval mode | Hit@1 | Hit@5 | MRR@5 | Search latency |
+|---|---|---|---|---|
+| Dense (bge-base) | 30.8% | 76.9% | 0.471 | 8 ms |
+| Hybrid (BM25 + dense, RRF) | 46.2% | **92.3%** | 0.663 | 12 ms |
+| Hybrid + cross-encoder rerank | **57.7%** | 84.6% | **0.699** | 510 ms |
+
+- BM25 lifts Hit@5 from 77% to 92%: many questions name exact identifiers (GV.OC, PR.AA, Adam) that keyword search matches precisely.
+- Reranking puts the best chunk first more often (Hit@1 +11.5 points) but drops some correct chunks out of the top 5 and adds ~0.5 s: a measured trade-off, configurable with `RERANK`.
+- No chunking misses: every evidence phrase is intact in a single chunk.
+- The answer-level error taxonomy (false refusals, citation errors, incomplete answers, hallucinations) is produced by the same script with the LLM enabled.
+
+The original backend (Docling + NVIDIA embeddings, ISO 27001, 26 questions) reached 96.2% Hit@1 with dense retrieval; see `backend/`.
 
 ## Large-file behaviour (100-page PDF, 2 CPU)
 
