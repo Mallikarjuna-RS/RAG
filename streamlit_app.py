@@ -230,6 +230,46 @@ def usage_section() -> None:
                     f"LLM tokens used: **{u['tokens']:,}**")
 
 
+@st.cache_data(show_spinner=False)
+def load_evaluation() -> dict | None:
+    import json
+    from pathlib import Path
+    f = Path(__file__).parent / "eval" / "results.json"
+    try:
+        return json.loads(f.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def evaluation_section() -> None:
+    """Latest offline evaluation (scripts/evaluate.py): retrieval quality per mode and the answer error taxonomy."""
+    ev = load_evaluation()
+    if not ev:
+        return
+    repo = secret("GITHUB_URL") or "https://github.com/Mallikarjuna-RS/RAG"
+    with st.expander("Evaluation results"):
+        rows = ["| Retrieval | Hit@1 | Hit@5 |", "|---|---|---|"]
+        for mode, r in ev.get("retrieval", {}).items():
+            rows.append(f"| {mode} | {r['hit@1']:.0%} | {r['hit@5']:.0%} |")
+        st.markdown("\n".join(rows))
+        answers = ev.get("answers") or []
+        if answers:
+            n = len(answers)
+            labels = {"correct": "Correct", "correct_refusal": "Correct refusal", "retrieval_miss": "Retrieval miss",
+                      "citation_error": "Citation error", "incomplete": "Incomplete", "false_refusal": "False refusal",
+                      "hallucination": "Hallucination", "chunking_miss": "Chunking miss", "error": "Error"}
+            rows = ["| Answer outcome | Rate |", "|---|---|"]
+            for key, label in labels.items():
+                k = sum(a["outcome"] == key for a in answers)
+                if k or key in ("hallucination", "chunking_miss"):
+                    rows.append(f"| {label} | {k / n:.0%} ({k}) |")
+            st.markdown("\n".join(rows))
+            st.caption(f"{n} gold questions on NIST CSF 2.0 and a research paper, including questions the "
+                       f"documents cannot answer. Answer outcomes use hybrid + rerank and are automatic checks; "
+                       f"the report includes the manual review.")
+        st.caption(f"[Full report and method]({repo}/blob/main/eval/report.md)")
+
+
 def chats_section() -> None:
     chats = store.list_chats(client, S, ss.sid)
     if not chats:
@@ -265,6 +305,7 @@ with st.sidebar:
     scope = scope_section(docs) if docs else None
     st.divider()
     usage_section()
+    evaluation_section()
     with st.expander("How it works"):
         st.markdown(
             "1. **Parse**: the PDF is read with its headings, sub-sections and tables.\n"
