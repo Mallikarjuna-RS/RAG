@@ -62,20 +62,38 @@ except Exception as e:  # noqa: BLE001
 ss = st.session_state
 
 # ------------------------------------------------------- visitor identity
-# A random id kept in a first-party browser cookie, so uploads come back after a reload (until they expire).
-# It is never put in the URL, so shared links never expose anyone's documents.
-COOKIE = "docrag_visitor"
+# A random id kept in this browser's localStorage, so uploads and chats come back after a reload (until they
+# expire). A tiny script on the page writes it into a hidden text box, which is how it reaches the app (cookies
+# are not forwarded by every host, e.g. Streamlit Community Cloud). It is never put in the URL.
+BRIDGE = "visitor_bridge"
+BRIDGE_JS = """<style>.st-key-visitor_bridge{display:none}</style><script>(() => {
+  const K = 'docrag_visitor';
+  let v;
+  try {
+    v = localStorage.getItem(K);
+    if (!/^[0-9a-f]{32}$/.test(v || '')) {
+      v = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem(K, v);
+    }
+  } catch (e) { return; }
+  let tries = 0;
+  const send = () => {
+    const el = document.querySelector('.st-key-visitor_bridge input');
+    if (!el) { if (++tries < 50) setTimeout(send, 200); return; }
+    if (el.value === v) return;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
+  };
+  send();
+})();</script>"""
 
 
 def visitor_id() -> str:
-    try:
-        raw = st.context.cookies.get(COOKIE, "")
-    except Exception:  # noqa: BLE001 - no browser context (tests)
-        raw = ""
-    if not (isinstance(raw, str) and re.fullmatch(r"[0-9a-f]{32}", raw)):
-        raw = ss.setdefault("new_visitor", uuid.uuid4().hex)
-        ss.cookie_to_set = raw                     # written by a tiny script at the end of the sidebar
-    return "v-" + hashlib.sha256(raw.encode()).hexdigest()[:24]
+    raw = ss.get(BRIDGE, "")
+    if isinstance(raw, str) and re.fullmatch(r"[0-9a-f]{32}", raw):
+        return "v-" + hashlib.sha256(raw.encode()).hexdigest()[:24]
+    return ss.setdefault("temp_sid", "t-" + uuid.uuid4().hex)   # until the browser has sent its id
 
 
 ss.sid = visitor_id()
@@ -189,8 +207,8 @@ def chats_section() -> None:
                      on_click=remove_chat, args=(c["chat_id"],))
 
 
-# after a reload, reopen the most recent chat (chats are kept for ttl_hours)
-if not ss.get("chats_restored"):
+# after a reload, reopen the most recent chat (chats are kept for ttl_hours), once the browser's id is known
+if ss.sid.startswith("v-") and not ss.get("chats_restored"):
     ss.chats_restored = True
     recent = store.list_chats(client, S, ss.sid)
     if recent and not ss.messages:
@@ -221,10 +239,8 @@ with st.sidebar:
     st.caption(f"🔒 Your uploads and chats are visible only to you, stay available in this browser after a "
                f"reload, and are deleted {S.ttl_hours} hours after they were created.")
     st.caption(f"[Source code on GitHub]({secret('GITHUB_URL') or 'https://github.com/Mallikarjuna-RS/RAG'})")
-    if ss.get("cookie_to_set"):                    # set once; read back by st.context.cookies on the next load
-        st.html(f"<script>if (!document.cookie.split('; ').some(c => c.startsWith('{COOKIE}='))) "
-                f"{{ document.cookie = '{COOKIE}={ss.cookie_to_set}; max-age=2592000; path=/; SameSite=Lax'; }}"
-                f"</script>", unsafe_allow_javascript=True)
+    st.text_input("visitor", key=BRIDGE, label_visibility="collapsed")   # hidden; filled by BRIDGE_JS
+    st.html(BRIDGE_JS, unsafe_allow_javascript=True)
 
 
 # ------------------------------------------------------------------- chat
