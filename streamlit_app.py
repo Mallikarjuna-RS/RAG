@@ -318,9 +318,16 @@ def ask(question: str) -> None:
             ss.usage["total_ms"] += mt.get("total_ms") or 0
             ss.usage["tokens"] += (mt.get("input_tokens") or 0) + (mt.get("output_tokens") or 0)
         r["seconds"] = round(time.time() - t0, 1)
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
         log.exception("answer failed")
-        r = {"answer": "The language model is unavailable right now. Please try again in a minute.", "sources": []}
+        reason = type(e).__name__
+        if "timeout" in reason.lower() or "timed out" in str(e).lower():
+            why = "NVIDIA's language model did not respond in time"
+        elif any(c in str(e) for c in ("503", "502", "500", "429")):
+            why = "NVIDIA's language model service returned an error"
+        else:
+            why = "The answer step failed"
+        r = {"answer": f"{why} ({reason}). Please try again in a minute.", "sources": []}
     ss.messages.append({"role": "assistant", "content": r["answer"], "sources": r["sources"],
                         "seconds": r.get("seconds"), "metrics": r.get("metrics")})
     save_current_chat()
