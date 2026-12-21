@@ -18,7 +18,7 @@ import streamlit as st
 
 from rag import ingest, qa, store, vision
 from rag.config import PUBLIC, Settings, secret
-from rag.models import get_embeddings, get_llm, get_sparse
+from rag.models import get_embeddings, get_llm, get_reranker, get_sparse
 
 st.set_page_config(page_title="DocRAG · Chat with your PDFs", page_icon="📄", layout="wide")
 log = logging.getLogger("docrag")
@@ -41,18 +41,18 @@ def resources():
     emb, model_name = get_embeddings(S)
     client = store.get_client(S)
     store.ensure_collections(client, S, model_name, len(emb.embed_query("dimension probe")))
-    return client, emb, get_llm(S), get_sparse(S)
+    return client, emb, get_llm(S), get_sparse(S), get_reranker(S)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def hourly_cleanup() -> int:
     """Runs at most once an hour per server: deletes visitor uploads older than the time limit."""
-    client, _, _, _ = resources()
+    client, *_ = resources()
     return store.cleanup_expired(client, S)
 
 
 try:
-    client, emb, llm, sparse = resources()
+    client, emb, llm, sparse, reranker = resources()
     hourly_cleanup()
 except Exception as e:  # noqa: BLE001
     log.exception("startup failed")
@@ -102,6 +102,8 @@ ss.setdefault("processed", set())
 ss.setdefault("q_times", [])
 ss.setdefault("scope", "all")
 ss.setdefault("upload_error", None)
+ss.setdefault("roles", [])                         # RBAC roles unlocked with a team code
+ss.setdefault("usage", {"questions": 0, "cached": 0, "total_ms": 0, "tokens": 0})
 
 
 # ---------------------------------------------------------------- sidebar
@@ -113,6 +115,11 @@ def upload_section() -> None:
     if ss.upload_error:                            # stays visible until the next upload
         name, reason = ss.upload_error
         st.error(f"**{name}** was not indexed. {reason}")
+    share = []
+    if ss.roles:
+        choice = st.selectbox("Who can see the next upload", ["Only me"] + [f"Team: {r}" for r in ss.roles],
+                              key="share-choice")
+        share = [] if choice == "Only me" else [choice.removeprefix("Team: ")]
     if not f or f.file_id in ss.processed:
         return
     ss.processed.add(f.file_id)                   # never process the same file twice on reruns
@@ -126,7 +133,7 @@ def upload_section() -> None:
                     return vision.describe_pdf(path, doc_id, page_sections, S, progress=progress)
             info = ingest.ingest_pdf(client, S, emb, f.getvalue(), f.name, ss.sid,
                                      progress=lambda stage, frac: bar.progress(frac, text=stage),
-                                     sparse=sparse, vision=reader)
+                                     sparse=sparse, vision=reader, share_roles=share)
         except ingest.UploadError as e:
             ss.upload_error = (f.name, str(e))
             info = None
@@ -155,9 +162,11 @@ def documents_section(docs: list[dict]) -> None:
         st.caption("No documents yet. Upload a PDF to start.")
         return
     for d in docs:
-        mine = d["owner"] != PUBLIC
+        mine = d["owner"] == ss.sid
+        shared = [a.removeprefix("role:") for a in d.get("access") or []]
         left, right = st.columns([5, 1], vertical_alignment="center")
-        tag = "Your upload" if mine else "Sample"
+        tag = ("Your upload" + (f" · shared with {', '.join(shared)}" if shared else "")) if mine else \
+              ("Sample" if d["owner"] == PUBLIC else f"Shared with {', '.join(shared)}")
         extra = "".join(f" · {d[k]} {k}" for k in ("equations", "figures") if d.get(k))
         left.markdown(f"{'📄' if mine else '📘'} **{d['name']}**  \n"
                       f"<small>{tag} · {d['pages']} pages · {d['chunks']} sections{extra}</small>", unsafe_allow_html=True)
@@ -194,6 +203,33 @@ def remove_chat(chat_id: str) -> None:
         new_chat()
 
 
+def team_section() -> None:
+    """RBAC demo: a team code grants a role; documents shared with that role become visible."""
+    if not S.team_codes:
+        return
+    with st.expander("Team access" + (f" · {', '.join(ss.roles)}" if ss.roles else "")):
+        code = st.text_input("Team code", type="password", key="team-code",
+                             help="A code from your team gives access to documents shared with that team.")
+        if code:
+            role = S.team_codes.get(code.strip())
+            if role and role not in ss.roles:
+                ss.roles.append(role)
+                st.rerun()
+            elif not role:
+                st.caption("That code is not valid.")
+
+
+def usage_section() -> None:
+    u = ss.usage
+    if not u["questions"]:
+        return
+    with st.expander("Usage this session"):
+        answered = max(1, u["questions"] - u["cached"])
+        st.markdown(f"Questions: **{u['questions']}** ({u['cached']} from cache)  \n"
+                    f"Average answer time: **{u['total_ms'] / answered / 1000:.1f} s**  \n"
+                    f"LLM tokens used: **{u['tokens']:,}**")
+
+
 def chats_section() -> None:
     chats = store.list_chats(client, S, ss.sid)
     if not chats:
@@ -221,12 +257,14 @@ with st.sidebar:
     st.button("New chat", icon=":material/edit_square:", on_click=new_chat, width="stretch",
               disabled=not ss.messages, key="new-chat-sidebar")
     chats_section()
+    team_section()
     upload_section()
     st.divider()
-    docs = store.list_documents(client, S, ss.sid)
+    docs = store.list_documents(client, S, ss.sid, ss.roles)
     documents_section(docs)
     scope = scope_section(docs) if docs else None
     st.divider()
+    usage_section()
     with st.expander("How it works"):
         st.markdown(
             "1. **Parse**: the PDF is read with its headings, sub-sections and tables.\n"
@@ -234,7 +272,8 @@ with st.sidebar:
             "equations into LaTeX and describes figures.\n"
             "3. **Chunk**: text is split by section; each piece keeps its heading path; tables stay whole.\n"
             "4. **Index**: each piece gets a meaning vector (BAAI bge-base) and a BM25 keyword vector in Qdrant.\n"
-            "5. **Retrieve**: hybrid search (keywords + meaning, fused with RRF) finds the 5 most relevant pieces.\n"
+            "5. **Retrieve**: hybrid search (keywords + meaning, fused with RRF) finds 20 candidates; a "
+            "cross-encoder reranker re-scores them and keeps the best 5. Only documents you may see are searched.\n"
             "6. **Answer**: an NVIDIA LLM answers **only** from those pieces, citing them as [1], [2]...")
     st.caption(f"🔒 Your uploads and chats are visible only to you, stay available in this browser after a "
                f"reload, and are deleted {S.ttl_hours} hours after they were created.")
@@ -270,13 +309,20 @@ def ask(question: str) -> None:
     ss.q_times.append(now)
     try:
         t0 = time.time()
-        r = qa.answer(client, S, emb, llm, question, ss.sid, scope, sparse=sparse)
+        r = qa.answer(client, S, emb, llm, question, ss.sid, scope, sparse=sparse, reranker=reranker,
+                      roles=ss.roles, fingerprint=",".join(sorted(d["doc_id"] for d in docs)))
+        mt = r.get("metrics", {})
+        ss.usage["questions"] += 1
+        ss.usage["cached"] += bool(mt.get("cached"))
+        if not mt.get("cached"):
+            ss.usage["total_ms"] += mt.get("total_ms") or 0
+            ss.usage["tokens"] += (mt.get("input_tokens") or 0) + (mt.get("output_tokens") or 0)
         r["seconds"] = round(time.time() - t0, 1)
     except Exception:  # noqa: BLE001
         log.exception("answer failed")
         r = {"answer": "The language model is unavailable right now. Please try again in a minute.", "sources": []}
     ss.messages.append({"role": "assistant", "content": r["answer"], "sources": r["sources"],
-                        "seconds": r.get("seconds")})
+                        "seconds": r.get("seconds"), "metrics": r.get("metrics")})
     save_current_chat()
 
 
@@ -315,7 +361,19 @@ for m in ss.messages:
         if m["role"] == "assistant":
             render_sources(m.get("sources", []))
             if m.get("seconds") is not None:
-                st.caption(f"Answered in {m['seconds']} s")
+                mt = m.get("metrics") or {}
+                parts = [f"Answered in {m['seconds']} s"]
+                if mt.get("cached"):
+                    parts.append("from cache")
+                else:
+                    if mt.get("retrieve_ms") is not None:
+                        parts.append(f"search {mt['retrieve_ms'] / 1000:.1f} s")
+                    if mt.get("rerank_ms"):
+                        parts.append(f"rerank {mt['rerank_ms'] / 1000:.1f} s")
+                    toks = (mt.get("input_tokens") or 0) + (mt.get("output_tokens") or 0)
+                    if toks:
+                        parts.append(f"{toks:,} tokens")
+                st.caption(" · ".join(parts))
 
 if prompt := st.chat_input("Ask a question about your documents", disabled=not docs):
     with st.chat_message("user"):

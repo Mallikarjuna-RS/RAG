@@ -1,0 +1,19 @@
+{"document": "NIST Cybersecurity Framework 2.0", "file_hint": "NIST.CSWP.29.pdf",
+ "questions": [
+  {"id": "n1", "question": "What are the six CSF Functions?", "pages": [8, 9], "evidence": "GOVERN (GV)", "keywords": ["govern", "identify", "protect", "detect", "respond", "recover"]},
+  {"id": "n2", "question": "What is a CSF Organizational Profile?", "pages": [11], "evidence": "A CSF Organizational Profile describes an organization", "keywords": ["current", "target"]},
+  {"id": "n3", "question": "What is a Community Profile and how can an organization use it?", "pages": [11], "evidence": "A Community Profile is a baseline", "keywords": ["baseline", "target profile"]},
+  {"id": "n4", "question": "What does a Target Profile specify?", "pages": [11], "evidence": "A Target Profile specifies the desired outcomes", "keywords": ["desired outcomes"]},
+  {"id": "n5", "question": "What are the names of the four CSF Tiers?", "pages": [12, 31], "evidence": "Partial (Tier 1)", "keywords": ["partial", "risk informed", "repeatable", "adaptive"]},
+  {"id": "n6", "question": "What is step 4 when creating and using an Organizational Profile?", "pages": [12], "evidence": "Analyze the gaps between the Current and Target Profiles", "keywords": ["gaps", "action plan"]},
+  {"id": "n7", "question": "What does the category GV.OC cover?", "pages": [21], "evidence": "Organizational Context (GV.OC)", "keywords": ["mission", "stakeholder"]},
+  {"id": "n8", "question": "What is the GV.SC category about?", "pages": [22], "evidence": "Cybersecurity Supply Chain Risk Management (GV.SC)", "keywords": ["supply chain"]},
+  {"id": "n9", "question": "What is covered by PR.AA?", "pages": [24], "evidence": "Identity Management, Authentication, and Access Control (PR.AA)", "keywords": ["access"]},
+  {"id": "n10", "question": "What is the RS.MA category?", "pages": [27], "evidence": "Incident Management (RS.MA)", "keywords": ["incident"]},
+  {"id": "n11", "question": "Which category covers continuous monitoring of assets for anomalies?", "pages": [26], "evidence": "Continuous Monitoring (DE.CM)", "keywords": ["de.cm"]},
+  {"id": "n12", "question": "What does Asset Management (ID.AM) cover?", "pages": [23], "evidence": "Asset Management (ID.AM)", "keywords": ["assets"]},
+  {"id": "n13", "question": "What online resources complement the CSF?", "pages": [5, 6, 7], "evidence": "Implementation Examples", "keywords": ["implementation examples", "informative references"]},
+  {"id": "n14", "question": "What is the annual budget NIST recommends for a cybersecurity team?", "answerable": false},
+  {"id": "n15", "question": "Which antivirus product does the CSF recommend?", "answerable": false},
+  {"id": "n16", "question": "How many employees did NIST survey before writing CSF 2.0?", "answerable": false}
+ ]}

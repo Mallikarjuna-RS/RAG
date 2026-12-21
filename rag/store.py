@@ -17,7 +17,7 @@ from qdrant_client import QdrantClient
 from qdrant_client.models import (Distance, FieldCondition, Filter, MatchAny, MatchValue, Modifier,
                                   PayloadSchemaType, PointStruct, Range, SparseVectorParams, VectorParams)
 
-from .config import PUBLIC, Settings
+from .config import PUBLIC, SCHEMA_VERSION, Settings
 
 DENSE, SPARSE = "dense", "sparse"          # vector names inside each chunk point
 
@@ -52,6 +52,8 @@ def ensure_collections(client: QdrantClient, s: Settings, model_name: str, dim: 
     for coll, key, typ in [(s.chunks_collection, "metadata.owner", PayloadSchemaType.KEYWORD),
                            (s.chunks_collection, "metadata.doc_id", PayloadSchemaType.KEYWORD),
                            (s.chunks_collection, "metadata.uploaded_at", PayloadSchemaType.FLOAT),
+                           (s.chunks_collection, "metadata.access", PayloadSchemaType.KEYWORD),
+                           (s.registry_collection, "access", PayloadSchemaType.KEYWORD),
                            (s.registry_collection, "owner", PayloadSchemaType.KEYWORD),
                            (s.registry_collection, "doc_id", PayloadSchemaType.KEYWORD),
                            (s.registry_collection, "kind", PayloadSchemaType.KEYWORD),
@@ -64,10 +66,33 @@ def ensure_collections(client: QdrantClient, s: Settings, model_name: str, dim: 
     found = client.retrieve(s.registry_collection, [mid], with_payload=True)
     if not found:
         client.upsert(s.registry_collection, [PointStruct(id=mid, vector=[0.0], payload={
-            "kind": "manifest", "collection": s.chunks_collection, "model": model_name, "dim": dim})])
-    elif (found[0].payload.get("model"), found[0].payload.get("dim")) != (model_name, dim):
-        raise RuntimeError(f"Index was built with {found[0].payload.get('model')} but the app uses {model_name}. "
+            "kind": "manifest", "collection": s.chunks_collection, "model": model_name, "dim": dim,
+            "schema": SCHEMA_VERSION})])
+        return
+    m = found[0].payload
+    if (m.get("model"), m.get("dim")) != (model_name, dim):
+        raise RuntimeError(f"Index was built with {m.get('model')} but the app uses {model_name}. "
                            f"Use the same embedding model, or a new QDRANT_COLLECTION name.")
+    check_schema(client, s, m)
+
+
+class SchemaDriftError(RuntimeError):
+    pass
+
+
+def check_schema(client: QdrantClient, s: Settings, manifest: dict) -> None:
+    """Schema drift guard. The stored data layout is versioned; the app refuses data written in a newer
+    layout it does not understand, and records the version on indexes created before versioning existed
+    (version 2 is the first layout with named dense + sparse vectors, which ensure_collections creates)."""
+    version = manifest.get("schema")
+    if version is None:
+        client.set_payload(s.registry_collection, {"schema": SCHEMA_VERSION}, points=[manifest_id(s)])
+    elif version > SCHEMA_VERSION:
+        raise SchemaDriftError(f"The index uses data layout v{version}, newer than this app (v{SCHEMA_VERSION}). "
+                               f"Update the app, or point QDRANT_COLLECTION at a new collection.")
+    elif version < SCHEMA_VERSION:
+        raise SchemaDriftError(f"The index uses old data layout v{version}; this app needs v{SCHEMA_VERSION}. "
+                               f"Re-index the documents into a new QDRANT_COLLECTION.")
 
 
 def vector_store(client: QdrantClient, s: Settings, emb, sparse=None):
@@ -81,12 +106,18 @@ def vector_store(client: QdrantClient, s: Settings, emb, sparse=None):
 
 
 # ------------------------------------------------------------------ filters
-def visible_filter(owner: str, doc_ids: list[str] | None = None) -> Filter:
-    """What a visitor may search: their own chunks + the public sample (optionally narrowed to some docs)."""
-    must = [FieldCondition(key="metadata.owner", match=MatchAny(any=[owner, PUBLIC]))]
-    if doc_ids:
-        must.append(FieldCondition(key="metadata.doc_id", match=MatchAny(any=doc_ids)))
-    return Filter(must=must)
+def role_principals(roles=()) -> list[str]:
+    return [f"role:{r}" for r in roles]
+
+
+def visible_filter(owner: str, doc_ids: list[str] | None = None, roles=()) -> Filter:
+    """RBAC filter. A visitor may search chunks they own, public chunks, and chunks shared with any of their
+    roles (metadata.access holds "role:<name>" entries). Optionally narrowed to some documents."""
+    should = [FieldCondition(key="metadata.owner", match=MatchAny(any=[owner, PUBLIC]))]
+    if roles:
+        should.append(FieldCondition(key="metadata.access", match=MatchAny(any=role_principals(roles))))
+    must = [FieldCondition(key="metadata.doc_id", match=MatchAny(any=doc_ids))] if doc_ids else []
+    return Filter(should=should, must=must)
 
 
 def _doc_chunks(doc_id: str) -> Filter:
@@ -99,9 +130,12 @@ def register(client: QdrantClient, s: Settings, doc: dict) -> None:
                                                       payload={"kind": "doc", **doc})])
 
 
-def list_documents(client: QdrantClient, s: Settings, owner: str) -> list[dict]:
-    flt = Filter(must=[FieldCondition(key="kind", match=MatchValue(value="doc")),
-                       FieldCondition(key="owner", match=MatchAny(any=[owner, PUBLIC]))])
+def list_documents(client: QdrantClient, s: Settings, owner: str, roles=()) -> list[dict]:
+    """Documents the visitor may see: own, public, and shared with one of their roles."""
+    should = [FieldCondition(key="owner", match=MatchAny(any=[owner, PUBLIC]))]
+    if roles:
+        should.append(FieldCondition(key="access", match=MatchAny(any=role_principals(roles))))
+    flt = Filter(must=[FieldCondition(key="kind", match=MatchValue(value="doc"))], should=should)
     pts, _ = client.scroll(s.registry_collection, scroll_filter=flt, limit=200, with_payload=True)
     docs = [p.payload for p in pts]
     return sorted(docs, key=lambda d: (d["owner"] != PUBLIC, d.get("uploaded_at", 0)))

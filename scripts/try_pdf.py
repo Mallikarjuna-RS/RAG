@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from rag import ingest, qa, store, vision          # noqa: E402
 from rag.config import Settings                    # noqa: E402
-from rag.models import get_embeddings, get_llm, get_sparse  # noqa: E402
+from rag.models import get_embeddings, get_llm, get_reranker, get_sparse  # noqa: E402
 
 DEFAULT_QUESTIONS = [
     "What are the governing equations of the model? Show them.",
@@ -75,11 +75,12 @@ def main() -> None:
         print(f"p{m['pages']}: {m['raw_text'][:300]}\n")
 
     llm = get_llm(s)
+    reranker = get_reranker(s)
     results = []
     for q in questions:
         t = time.time()
         try:
-            r = qa.answer(client, s, emb, llm, q, "tester", sparse=sparse)
+            r = qa.answer(client, s, emb, llm, q, "tester", sparse=sparse, reranker=reranker)
         except Exception as e:  # noqa: BLE001 - keep going so one slow answer does not hide the rest
             print(f"\n=== Q: {q}\nFAILED: {type(e).__name__}: {str(e)[:200]}")
             continue

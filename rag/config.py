@@ -61,6 +61,14 @@ class Settings:
         "VISION_MODELS", "nvidia/nemotron-3.5-super-vl-120b-a12b,qwen/qwen4-35b-a3b,nvidia/nemotron-3-nano-omni-30b-a3b-reasoning").split(",")
         if m.strip()))
     max_vision_pages: int = field(default_factory=lambda: _int("MAX_VISION_PAGES", 20))
+    # reranking: hybrid search returns rerank_candidates chunks, a cross-encoder re-scores them, top_k are kept
+    rerank: bool = field(default_factory=lambda: secret("RERANK", "1") == "1")
+    rerank_model: str = field(default_factory=lambda: secret("RERANK_MODEL", "Xenova/ms-marco-MiniLM-L-12-v2"))
+    rerank_candidates: int = field(default_factory=lambda: _int("RERANK_CANDIDATES", 20))
+    # RBAC: "role:code" pairs. A visitor who enters a code gets that role and sees documents shared with it.
+    team_codes: dict = field(default_factory=lambda: dict(
+        reversed(pair.split(":", 1)) for pair in (secret("TEAM_CODES", "") or "").split(",") if ":" in pair))
+    answer_cache_seconds: int = field(default_factory=lambda: _int("ANSWER_CACHE_SECONDS", 3600))
     # limits for public uploads (every page and question spends NVIDIA credits)
     max_pages: int = field(default_factory=lambda: _int("MAX_PAGES", 100))
     max_mb: int = field(default_factory=lambda: _int("MAX_UPLOAD_MB", 20))
@@ -71,4 +79,5 @@ class Settings:
     fake: bool = field(default_factory=lambda: secret("RAG_FAKE", "0") == "1")   # offline tests only
 
 
-PUBLIC = "public"     # owner of the preloaded sample documents, visible to every visitor
+PUBLIC = "public"            # owner of the preloaded sample documents, visible to every visitor
+SCHEMA_VERSION = 2          # layout of stored chunks/registry; bump when it changes (see store.ensure_collections)

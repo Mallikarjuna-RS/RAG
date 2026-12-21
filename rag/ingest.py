@@ -16,7 +16,7 @@ from typing import Callable
 import pymupdf
 
 from .chunker import chunk_blocks
-from .config import PUBLIC, Settings
+from .config import PUBLIC, SCHEMA_VERSION, Settings
 from .parser import parse_pdf
 from .store import delete_chunks, point_id, register, uploads_last_24h, vector_store
 
@@ -85,12 +85,13 @@ def _store(client, s: Settings, emb, records: list[dict], progress: Progress | N
 
 
 def ingest_pdf(client, s: Settings, emb, data: bytes, filename: str, owner: str,
-               progress: Progress | None = None, sparse=None, vision=None) -> dict:
+               progress: Progress | None = None, sparse=None, vision=None, share_roles=()) -> dict:
     """Full upload. Raises UploadError for problems the visitor can fix.
 
     sparse: BM25 sparse model for hybrid search (None = dense only).
     vision: callable(pdf_path, doc_id, page_sections, progress) -> (chunks, stats) that reads equations and
-            figures with a vision model (None = text only)."""
+            figures with a vision model (None = text only).
+    share_roles: roles (RBAC) that may also see this document, besides its owner."""
     if owner != PUBLIC and uploads_last_24h(client, s, owner) >= s.max_uploads_per_day:
         raise UploadError(f"Upload limit reached ({s.max_uploads_per_day} per day). Delete one or try tomorrow.")
     pages = check_pdf(data, s)
@@ -121,17 +122,18 @@ def ingest_pdf(client, s: Settings, emb, data: bytes, filename: str, owner: str,
         os.unlink(tmp.name)
 
     now = time.time()
-    records = [{"chunk_id": c.id, "doc_id": doc_id, "owner": owner, "doc_name": filename, "kind": c.kind,
-                "headings": c.section_path, "pages": c.pages, "raw_text": clean_text(c.content),
-                "contextualized_text": f"{filename}\n{clean_text(c.embed_text)}", "uploaded_at": now}
-               for c in chunks]
+    access = [f"role:{r}" for r in share_roles]
+    records = [{"chunk_id": c.id, "doc_id": doc_id, "owner": owner, "access": access, "doc_name": filename,
+                "kind": c.kind, "headings": c.section_path, "pages": c.pages, "raw_text": clean_text(c.content),
+                "contextualized_text": f"{filename}\n{clean_text(c.embed_text)}", "uploaded_at": now,
+                "schema_version": SCHEMA_VERSION} for c in chunks]
     try:
         _store(client, s, emb, records, progress, sparse)
     except Exception:
         delete_chunks(client, s, doc_id)       # never leave half a document behind
         raise
-    info = {"doc_id": doc_id, "owner": owner, "name": filename, "pages": pages, "chunks": len(records),
-            "tables": sum(r["kind"] == "table" for r in records),
+    info = {"doc_id": doc_id, "owner": owner, "access": access, "name": filename, "pages": pages,
+            "chunks": len(records), "tables": sum(r["kind"] == "table" for r in records),
             "equations": sum(r["kind"] == "equation" for r in records),
             "figures": sum(r["kind"] == "figure" for r in records), "uploaded_at": now,
             "seconds": round(time.time() - t0, 1), **{k: v for k, v in vstats.items() if k.startswith("vision")}}
@@ -150,7 +152,7 @@ def ingest_chunk_file(client, s: Settings, emb, path: str, name: str, owner: str
     records = [{"chunk_id": r["chunk_id"], "doc_id": doc_id, "owner": owner, "doc_name": name,
                 "kind": r.get("kind", "text"), "headings": r.get("headings", []), "pages": r.get("pages", []),
                 "raw_text": r["raw_text"], "contextualized_text": f"{name}\n{r['contextualized_text']}",
-                "uploaded_at": now} for r in rows]
+                "uploaded_at": now, "access": [], "schema_version": SCHEMA_VERSION} for r in rows]
     _store(client, s, emb, records, None, sparse)
     pages = max((p for r in records for p in r["pages"]), default=0)
     info = {"doc_id": doc_id, "owner": owner, "name": name, "pages": pages, "chunks": len(records),

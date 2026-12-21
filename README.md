@@ -7,15 +7,14 @@ A retrieval-augmented generation (RAG) app: upload a PDF, ask questions, and get
 ## What it does
 
 - **Multimodal:** pages with equations or figures are read by an NVIDIA vision-language model. Equations become LaTeX (rendered as formatted maths in the chat) and figures get text descriptions, so both can be searched and cited. If the vision service is unavailable, the PDF is still indexed as text.
-- **Hybrid search:** every chunk has a dense vector (BAAI bge-base) and a BM25 sparse vector; Qdrant fuses both rankings with Reciprocal Rank Fusion. Set `RETRIEVAL_MODE=dense` to compare.
-- **Chat:** a New chat button; your uploads stay available in your browser after a reload (private cookie, never in the URL) until they are deleted after 24 hours.
-
-- **Upload any text PDF.** Limits: 100 pages, 20 MB, 3 uploads per visitor per day.
-- **Keeps the document's structure.** Headings become section paths (for example `3 Results > 3.1 Current Density`). A table stays in one piece, or is split by rows with its header repeated in each part.
-- **Every answer cites its sources** `[1] [2]`. You can open each source to see its section, pages and text.
-- **Says so when it can't answer.** If the documents don't contain the answer, it replies *"I could not find this in the documents."* instead of guessing.
-- **Private uploads.** Each visitor sees only their own uploads plus a shared sample document. Uploads are deleted automatically after 24 hours.
-- **Checks files before using any credits.** Scanned, password-protected, oversized and non-PDF files are turned away with a clear message.
+- **Hybrid search + reranking:** every chunk has a dense vector (BAAI bge-base) and a BM25 sparse vector; Qdrant fuses both rankings with Reciprocal Rank Fusion into 20 candidates, and a cross-encoder (`ms-marco-MiniLM-L-12-v2`) re-scores them to keep the best 5.
+- **RBAC metadata filtering:** every chunk carries its owner and access roles. A visitor sees their own documents, public ones, and documents shared with a team role they unlocked with a team code (`TEAM_CODES`). The filter is applied inside the vector search, so restricted chunks are never retrieved.
+- **Citation grounding:** answers use only retrieved chunks, cite them as [1], [2], and refuse when the answer is not there.
+- **Evaluation with a failure taxonomy:** `scripts/evaluate.py` measures Hit@1/Hit@5/MRR for dense, hybrid and hybrid + rerank, and labels every answer as correct, chunking miss, retrieval miss, false refusal, citation error, incomplete or hallucination. Results: [`eval/report.md`](eval/report.md).
+- **Latency and cost control:** per-answer timings (search, rerank, LLM) and token counts; a private 1-hour answer cache; local embeddings and reranker (no per-call cost); upload and question limits.
+- **Schema versioning:** the stored data layout is versioned; the app refuses an index written in a layout it does not understand (schema drift) instead of returning wrong results.
+- **Chat:** New chat, Recent chats, and uploads that survive a reload, all private to the browser and deleted after 24 hours.
+- **Engineering:** 23 offline tests run on every push (GitHub Actions); pinned dependencies; keys only in secrets.
 
 ## Architecture
 

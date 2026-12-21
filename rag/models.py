@@ -96,6 +96,25 @@ def get_sparse(s: Settings):
     return FastEmbedSparse(model_name=s.sparse_model, cache_dir=os.path.join(os.path.expanduser("~"), ".cache", "fastembed"))
 
 
+class FakeReranker:
+    """Word-overlap scores; offline tests only (stands in for the cross-encoder)."""
+
+    def rerank(self, query: str, documents):
+        q = set(re.findall(r"[a-z0-9]+", query.lower()))
+        return [len(q & set(re.findall(r"[a-z0-9]+", d.lower()))) / (1 + len(q)) for d in documents]
+
+
+def get_reranker(s: Settings):
+    """Cross-encoder that reads (question, chunk) pairs together; None when reranking is off."""
+    if not s.rerank:
+        return None
+    if s.fake:
+        return FakeReranker()
+    import os
+    from fastembed.rerank.cross_encoder import TextCrossEncoder
+    return TextCrossEncoder(model_name=s.rerank_model, cache_dir=os.path.join(os.path.expanduser("~"), ".cache", "fastembed"))
+
+
 def get_llm(s: Settings):
     if s.fake:
         return FakeLLM()

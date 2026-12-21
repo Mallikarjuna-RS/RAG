@@ -1,0 +1,19 @@
+{"document": "PINN amperometric biosensor paper (Electrochimica Acta)", "file_hint": "1-s2.0-S0013468626020049-main.pdf",
+ "questions": [
+  {"id": "p1", "question": "Which kinetic mechanisms does the unified model cover?", "pages": [3], "evidence": "The three kinetic mechanisms recovered as parameter settings of the unified model", "keywords": ["michaelis", "substrate inhibition", "product inhibition"]},
+  {"id": "p2", "question": "What is the architecture of the forward PINN (layers, neurons, activation)?", "pages": [3], "evidence": "four fully connected hidden layers of forty neurons with tanh activation", "keywords": ["four", "forty", "tanh"]},
+  {"id": "p3", "question": "Why is the tanh activation used?", "pages": [3], "evidence": "the residuals require the second derivative of the output", "keywords": ["second derivative", "smooth"]},
+  {"id": "p4", "question": "What boundary conditions are imposed at the outer boundary?", "pages": [3], "evidence": "fixes the bulk substrate concentration and the removal of product to the bulk", "keywords": ["bulk"]},
+  {"id": "p5", "question": "How is the loss function of the network built?", "pages": [4, 5], "evidence": "The network is trained by minimizing the mean squared residuals", "keywords": ["residual", "boundary"]},
+  {"id": "p6", "question": "Why is the product weight w_P needed in the loss?", "pages": [4], "evidence": "it is required by the disparity of scale between the two fields", "keywords": ["scale"]},
+  {"id": "p7", "question": "Which optimizer and how many epochs are used for the forward network?", "pages": [4], "evidence": "Optimizer Adam Adam", "keywords": ["adam", "8000"]},
+  {"id": "p8", "question": "How many collocation points do the forward and inverse networks use?", "pages": [4], "evidence": "Collocation points", "keywords": ["500", "800"]},
+  {"id": "p9", "question": "How is electrode fouling introduced into the model?", "pages": [5], "evidence": "We instead introduce fouling where it acts physically", "keywords": ["boundary condition"]},
+  {"id": "p10", "question": "What does the dimensionless group Da_f represent physically?", "pages": [5], "evidence": "is the ratio of the transport conductance of the fouling film", "keywords": ["conductance", "fouling"]},
+  {"id": "p11", "question": "What is the mean relative error of the PINN over the tabulated stations?", "pages": [5], "evidence": "The mean relative error of the PINN result taken over all 68 tabulated stations", "keywords": ["0.09"]},
+  {"id": "p12", "question": "Who first developed the physics-informed neural network?", "pages": [2], "evidence": "was first developed by Raissi et al.", "keywords": ["raissi"]},
+  {"id": "p13", "question": "Which semi-analytical methods were used earlier for substrate inhibition?", "pages": [2], "evidence": "Taylor series method (TSM) and the new homotopy perturbation method (NHPM)", "keywords": ["taylor", "homotopy"]},
+  {"id": "p14", "question": "What was the funding amount of this study in rupees?", "answerable": false},
+  {"id": "p15", "question": "Which GPU model was used to train the networks?", "answerable": false},
+  {"id": "p16", "question": "What is the patient sample size in the clinical trial?", "answerable": false}
+ ]}

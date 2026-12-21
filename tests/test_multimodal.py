@@ -150,3 +150,77 @@ def test_chat_history_is_private_and_expires(env):
     assert store.load_chat(client, s, "visitor-chat", "old") is None   # removed after 24 hours
     assert store.delete_chat(client, s, "visitor-chat", "c1")
     assert store.list_chats(client, s, "visitor-chat") == []
+
+
+def test_rbac_team_sharing(env):
+    s, client, emb, llm, sparse = env
+    ingest.ingest_pdf(client, s, emb, make_paper(), "team-notes.pdf", "alice", sparse=sparse,
+                      share_roles=["research"])
+    names = lambda owner, roles=(): {d["name"] for d in store.list_documents(client, s, owner, roles)}
+    assert "team-notes.pdf" in names("alice")                       # owner
+    assert "team-notes.pdf" in names("bob", ["research"])           # same team
+    assert "team-notes.pdf" not in names("bob")                     # no role
+    assert "team-notes.pdf" not in names("carol", ["finance"])      # other team
+    r = qa.answer(client, s, emb, llm, "Thiele modulus concentration", "bob", sparse=sparse, roles=["research"])
+    assert any(x["document"] == "team-notes.pdf" for x in r["sources"])
+    r = qa.answer(client, s, emb, llm, "Thiele modulus concentration", "carol", sparse=sparse, roles=["finance"])
+    assert all(x["document"] != "team-notes.pdf" for x in r["sources"])
+    assert not store.delete_document(client, s, store.list_documents(client, s, "bob", ["research"])[-1]["doc_id"], "bob")
+
+
+def test_rerank_metrics_and_cache(env):
+    from rag.models import FakeReranker
+    s, client, emb, llm, sparse = env
+    q = "What happens at higher Thiele modulus?"
+    r1 = qa.answer(client, s, emb, llm, q, "visitor-mm", sparse=sparse, reranker=FakeReranker(), fingerprint="a")
+    m = r1["metrics"]
+    assert m["cached"] is False and m["retrieve_ms"] >= 0 and m["rerank_ms"] >= 0 and "llm_ms" in m
+    r2 = qa.answer(client, s, emb, llm, "  what happens at HIGHER thiele modulus? ", "visitor-mm", sparse=sparse,
+                   reranker=FakeReranker(), fingerprint="a")
+    assert r2["metrics"]["cached"] is True and r2["answer"] == r1["answer"]
+    r3 = qa.answer(client, s, emb, llm, q, "someone-else", sparse=sparse, reranker=FakeReranker(), fingerprint="a")
+    assert r3["metrics"]["cached"] is False                          # the cache is never shared between visitors
+    r4 = qa.answer(client, s, emb, llm, q, "visitor-mm", sparse=sparse, reranker=FakeReranker(), fingerprint="b")
+    assert r4["metrics"]["cached"] is False                          # documents changed -> fresh answer
+
+
+def test_schema_drift_is_detected(env):
+    s, client, *_ = env
+    mid = store.manifest_id(s)
+    client.set_payload(s.registry_collection, {"schema": 99}, points=[mid])
+    with pytest.raises(store.SchemaDriftError, match="newer"):
+        store.check_schema(client, s, client.retrieve(s.registry_collection, [mid], with_payload=True)[0].payload)
+    client.set_payload(s.registry_collection, {"schema": 1}, points=[mid])
+    with pytest.raises(store.SchemaDriftError, match="old data layout"):
+        store.check_schema(client, s, client.retrieve(s.registry_collection, [mid], with_payload=True)[0].payload)
+    client.delete_payload(s.registry_collection, keys=["schema"], points=[mid])
+    store.check_schema(client, s, client.retrieve(s.registry_collection, [mid], with_payload=True)[0].payload)
+    from rag.config import SCHEMA_VERSION
+    assert client.retrieve(s.registry_collection, [mid], with_payload=True)[0].payload["schema"] == SCHEMA_VERSION
+
+
+def test_error_taxonomy_classification():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("evaluate_mod", ROOT / "scripts" / "evaluate.py")
+    ev = importlib.util.module_from_spec(spec)
+    old = {k: os.environ.get(k) for k in ("QDRANT_URL", "QDRANT_PATH")}
+    spec.loader.exec_module(ev)
+    for k, v in old.items():                       # the module points QDRANT_* at a temp index; restore
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+    q = {"question": "What is the error?", "evidence": "mean relative error is 0.09%", "keywords": ["0.09"]}
+    src = [{"n": 1, "text": "The mean relative error is 0.09% over 68 stations."}]
+    ok = {"answer": "It is 0.09% [1].", "sources": src}
+    assert ev.classify(q, ok, True, 1) == "correct"
+    assert ev.classify(q, ok, False, None) == "chunking_miss"
+    assert ev.classify(q, ok, True, None) == "retrieval_miss"
+    assert ev.classify(q, {"answer": qa.NOT_FOUND, "sources": src}, True, 1) == "false_refusal"
+    assert ev.classify(q, {"answer": "It is 0.09%.", "sources": src}, True, 1) == "citation_error"
+    assert ev.classify(q, {"answer": "It is small [1].", "sources": src}, True, 1) == "incomplete"
+    assert ev.classify(q, {"answer": "It is 0.09%, measured on 512 GPUs [1].", "sources": src}, True, 1) == "hallucination"
+    unans = {"question": "Which GPU?", "answerable": False}
+    assert ev.classify(unans, {"answer": qa.NOT_FOUND, "sources": []}, False, None) == "correct_refusal"
+    assert ev.classify(unans, {"answer": "An A100 [1].", "sources": []}, False, None) == "hallucination"
