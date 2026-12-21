@@ -221,6 +221,8 @@ def test_error_taxonomy_classification():
     assert ev.classify(q, {"answer": "It is 0.09%.", "sources": src}, True, 1) == "citation_error"
     assert ev.classify(q, {"answer": "It is small [1].", "sources": src}, True, 1) == "incomplete"
     assert ev.classify(q, {"answer": "It is 0.09%, measured on 512 GPUs [1].", "sources": src}, True, 1) == "hallucination"
+    named = {"answer": "It is 0.09% [1] (see NIST.CSWP.29.pdf).", "sources": [{**src[0], "document": "NIST.CSWP.29.pdf"}]}
+    assert ev.classify(q, named, True, 1) == "correct"            # a number from a file name is not invented
     unans = {"question": "Which GPU?", "answerable": False}
     assert ev.classify(unans, {"answer": qa.NOT_FOUND, "sources": []}, False, None) == "correct_refusal"
     assert ev.classify(unans, {"answer": "An A100 [1].", "sources": []}, False, None) == "hallucination"

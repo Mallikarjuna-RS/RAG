@@ -52,7 +52,20 @@ Measured with `scripts/evaluate.py` on 26 answerable gold questions (NIST CSF 2.
 - BM25 lifts Hit@5 from 77% to 92%: many questions name exact identifiers (GV.OC, PR.AA, Adam) that keyword search matches precisely.
 - Reranking puts the best chunk first more often (Hit@1 +11.5 points) but drops some correct chunks out of the top 5 and adds ~0.5 s: a measured trade-off, configurable with `RERANK`.
 - No chunking misses: every evidence phrase is intact in a single chunk.
-- The answer-level error taxonomy (false refusals, citation errors, incomplete answers, hallucinations) is produced by the same script with the LLM enabled.
+
+**Answers: error taxonomy** (32 questions incl. 6 unanswerable; hybrid + rerank; NVIDIA nemotron-3.5-lightning):
+
+| Outcome | Rate | Notes |
+|---|---|---|
+| Correct answer or correct refusal | **75.0%** (24/32) | 18 correct + 6 correct refusals |
+| Retrieval miss | 12.5% (4) | all on the research paper's method section (loss function, architecture, fouling) |
+| Citation error | 6.2% (2) | automatic check; on review one answer (six CSF Functions) is correct but cites a differently worded chunk |
+| Incomplete | 3.1% (1) | |
+| Hallucination | 3.1% (1) → **0% after review** | the flagged number came from a file name the model quoted; the checker now ignores file names |
+| Chunking miss | **0%** | |
+| Hallucination on unanswerable questions | **0%** (0/6) | |
+
+Latency: median 30.5 s, p95 81.8 s per answer (almost all LLM reasoning time; search + rerank ≈ 0.5 s); ~3,900 LLM tokens per answer. Next step from these results: the retrieval misses on dense methodology text suggest trying a larger rerank candidate pool or section-level query expansion.
 
 The original backend (Docling + NVIDIA embeddings, ISO 27001, 26 questions) reached 96.2% Hit@1 with dense retrieval; see `backend/`.
 

@@ -94,7 +94,8 @@ def classify(q: dict, r: dict, chunk_ok: bool, rank: int | None) -> str:
         return "citation_error"
     if not all(norm(k) in norm(ans) for k in q.get("keywords", [])):
         return "incomplete"
-    src_numbers = set().union(*(numbers(t) for t in srcs.values())) | numbers(q["question"])
+    src_numbers = (set().union(*(numbers(t) for t in srcs.values())) | numbers(q["question"])
+                   | set().union(*(numbers(s.get("document", "")) for s in r["sources"])))  # file names, e.g. "...29.pdf"
     unsupported = {n for n in numbers(re.sub(r"\[\d+\]", "", ans)) - src_numbers if len(n) > 1 or "." in n}
     if unsupported:
         return "hallucination"

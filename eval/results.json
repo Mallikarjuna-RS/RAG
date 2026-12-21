@@ -4,7 +4,7 @@
       "hit@1": 0.3076923076923077,
       "hit@5": 0.7692307692307693,
       "mrr@5": 0.4705128205128205,
-      "ms_mean": 8.346153846153847,
+      "ms_mean": 8.384615384615385,
       "ms_p95": 10,
       "questions": 26
     },
@@ -12,18 +12,563 @@
       "hit@1": 0.46153846153846156,
       "hit@5": 0.9230769230769231,
       "mrr@5": 0.6634615384615384,
-      "ms_mean": 11.846153846153847,
-      "ms_p95": 17,
+      "ms_mean": 11.576923076923077,
+      "ms_p95": 13,
       "questions": 26
     },
     "hybrid + rerank": {
       "hit@1": 0.5769230769230769,
       "hit@5": 0.8461538461538461,
       "mrr@5": 0.6987179487179487,
-      "ms_mean": 509.7692307692308,
-      "ms_p95": 583,
+      "ms_mean": 512.0384615384615,
+      "ms_p95": 606,
       "questions": 26
     }
   },
-  "answers": []
+  "answers": [
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n1",
+      "question": "What are the six CSF Functions?",
+      "outcome": "citation_error",
+      "rank": 2,
+      "answer": "The six CSF Functions are Govern, Identify, Protect, Detect, Respond, and Recover. [1]",
+      "metrics": {
+        "retrieve_ms": 24,
+        "rerank_ms": 1090,
+        "llm_ms": 26562,
+        "total_ms": 27676,
+        "input_tokens": 1151,
+        "output_tokens": 1310,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n2",
+      "question": "What is a CSF Organizational Profile?",
+      "outcome": "correct",
+      "rank": 1,
+      "answer": "A CSF Organizational Profile describes an organization’s current and/or target cybersecurity posture in terms of the Core’s outcomes [1, 5]. Organizational Profiles are used to understand, tailor, assess, prioritize, and communicate the Core’s outcomes by considering an organization’s mission objectives, stakeholder expectations, threat landscape, and requirements [1]. Every Organizational Profile includes one or both of the following: (1) A Current Profile, which specifies the Core outcomes currently achieved (or attempted) and characterizes how or to what extent each outcome is being achieved [1]; and (2) A Target Profile, which specifies the desired outcomes selected and prioritized for achieving cybersecurity risk management objectives, considering anticipated changes to the organization’s posture such as new requirements, technology adoption, and threat intelligence trends [1].",
+      "metrics": {
+        "retrieve_ms": 22,
+        "rerank_ms": 1351,
+        "llm_ms": 34215,
+        "total_ms": 35588,
+        "input_tokens": 1713,
+        "output_tokens": 2321,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n3",
+      "question": "What is a Community Profile and how can an organization use it?",
+      "outcome": "correct",
+      "rank": 2,
+      "answer": "A Community Profile is defined as a baseline of CSF outcomes that is created and published to address shared interests and goals among a number of organizations [1]. It is typically developed for a particular sector, subsector, technology, threat type, or other use case [1]. An organization can use a Community Profile as the basis for its own Target Profile [1]. Examples of Community Profiles are available on the NIST CSF website [2].",
+      "metrics": {
+        "retrieve_ms": 35,
+        "rerank_ms": 1250,
+        "llm_ms": 39749,
+        "total_ms": 41034,
+        "input_tokens": 1622,
+        "output_tokens": 2078,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n4",
+      "question": "What does a Target Profile specify?",
+      "outcome": "correct",
+      "rank": 1,
+      "answer": "A Target Profile specifies the desired outcomes that an organization has selected and prioritized for achieving its cybersecurity risk management objectives.[1]",
+      "metrics": {
+        "retrieve_ms": 22,
+        "rerank_ms": 1143,
+        "llm_ms": 23886,
+        "total_ms": 25051,
+        "input_tokens": 1255,
+        "output_tokens": 1529,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n5",
+      "question": "What are the names of the four CSF Tiers?",
+      "outcome": "correct",
+      "rank": 1,
+      "answer": "The four CSF Tiers are Partial (Tier 1), Risk Informed (Tier 2), Repeatable (Tier 3), and Adaptive (Tier 4). [1] explicitly states: \"There are four Tiers: Partial (Tier 1), Risk Informed (Tier 2), Repeatable (Tier 3), and Adaptive (Tier 4).\" [2] similarly describes them as \"Partial (Tier 1), Risk Informed (Tier 2), Repeatable (Tier 3), and Adaptive (Tier 4).\"",
+      "metrics": {
+        "retrieve_ms": 12,
+        "rerank_ms": 455,
+        "llm_ms": 26343,
+        "total_ms": 26809,
+        "input_tokens": 1515,
+        "output_tokens": 1573,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n6",
+      "question": "What is step 4 when creating and using an Organizational Profile?",
+      "outcome": "correct",
+      "rank": 3,
+      "answer": "Step 4 when creating and using an Organizational Profile is to **analyze the gaps between the Current and Target Profiles, and create an action plan**. This involves conducting a gap analysis to identify and analyze the differences between the Current and Target Profiles, and developing a prioritized action plan (e.g., risk register, risk detail report, Plan of Action and Milestones [POA&M]) to address those gaps. [3]",
+      "metrics": {
+        "retrieve_ms": 17,
+        "rerank_ms": 541,
+        "llm_ms": 19763,
+        "total_ms": 20321,
+        "input_tokens": 1878,
+        "output_tokens": 1166,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n7",
+      "question": "What does the category GV.OC cover?",
+      "outcome": "correct",
+      "rank": 1,
+      "answer": "GV.OC (Organizational Context) covers the circumstances surrounding an organization's cybersecurity risk management decisions, specifically: the organization's mission, stakeholder expectations, dependencies, and legal, regulatory, and contractual requirements (including privacy and civil liberties obligations). It also ensures that critical objectives, capabilities, and services that external stakeholders depend on or expect from the organization, as well as outcomes and services the organization depends on, are understood and communicated. [3]",
+      "metrics": {
+        "retrieve_ms": 12,
+        "rerank_ms": 487,
+        "llm_ms": 81349,
+        "total_ms": 81848,
+        "input_tokens": 2136,
+        "output_tokens": 1424,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n8",
+      "question": "What is the GV.SC category about?",
+      "outcome": "correct",
+      "rank": 3,
+      "answer": "The GV.SC category in the NIST CSF 2.0 Govern function stands for \"Cybersecurity Supply Chain Risk Management\" and focuses on organizational processes for managing cybersecurity risks throughout supply chains [3]. Its subcategories aim to establish and manage supply chain risk management programs and strategies, integrate them with enterprise risk assessment, and prioritize suppliers by criticality [4, 5]. Specific outcomes include performing planning and due diligence before entering supplier relationships, understanding and recording supplier-related risks, including suppliers in incident planning and response, integrating supply chain security practices into cybersecurity and enterprise risk management programs, and including provisions for activities after partnership or service agreements conclude [4, 5, 2]. Additionally, the GV.SC category connects pure cybersecurity outcomes with broader enterprise risk management, including considerations for emerging technologies like artificial intelligence, and references SP 800-161r1 for in-depth C-SCRM practices [1].",
+      "metrics": {
+        "retrieve_ms": 11,
+        "rerank_ms": 432,
+        "llm_ms": 48885,
+        "total_ms": 49328,
+        "input_tokens": 2134,
+        "output_tokens": 2243,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n9",
+      "question": "What is covered by PR.AA?",
+      "outcome": "correct",
+      "rank": 1,
+      "answer": "PR.AA is the **Identity Management, Authentication, and Access Control** category within the PROTECT (PR) function of the NIST CSF 2.0 framework [3]. It defines the safeguards for managing identities, authenticating users and assets, and controlling access to organizational resources [1]. Specifically, PR.AA encompasses the following six outcomes [1]:\n\n- **PR.AA-01**: Identities and credentials for authorized users, services, and hardware are managed by the organization.  \n- **PR.AA-02**: Identities are proofed and bound to credentials based on the context of interactions.  \n- **PR.AA-03**: Users, services, and hardware are authenticated.  \n- **PR.AA-04**: Identity assertions are protected, conveyed, and verified.  \n- **PR.AA-05**: Access permissions, entitlements, and authorizations are defined in a policy, managed, enforced, and reviewed, incorporating the principles of least privilege and separation of duties.  \n- **PR.AA-06**: Physical access to assets is managed, monitored, and enforced commensurate with risk.  \n\n[3] identifies PR.AA under the Protect function's category list, while [1] provides the detailed subcategory descriptions and definitions.",
+      "metrics": {
+        "retrieve_ms": 10,
+        "rerank_ms": 474,
+        "llm_ms": 47828,
+        "total_ms": 48312,
+        "input_tokens": 2090,
+        "output_tokens": 2115,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n10",
+      "question": "What is the RS.MA category?",
+      "outcome": "correct",
+      "rank": 1,
+      "answer": "RS.MA is the NIST CSF 2.0 category **Incident Management** under the **RESPOND** function. It encompasses the management of responses to detected cybersecurity incidents, including executing incident response plans in coordination with third parties, triaging and validating incident reports, categorizing and prioritizing incidents, escalating as needed, and applying criteria for initiating recovery [1][2].\n\n[1] identifies RS.MA as \"Incident Management\" with subcategories RS.MA-01 through RS.MA-05 detailing specific response actions. [2] lists the category identifier RS.MA within the CSF 2.0 Core Function and Category names table.",
+      "metrics": {
+        "retrieve_ms": 11,
+        "rerank_ms": 462,
+        "llm_ms": 17301,
+        "total_ms": 17774,
+        "input_tokens": 1605,
+        "output_tokens": 870,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n11",
+      "question": "Which category covers continuous monitoring of assets for anomalies?",
+      "outcome": "hallucination",
+      "rank": 1,
+      "answer": "The category that covers continuous monitoring of assets for anomalies is **Continuous Monitoring** (identifier: **DE.CM**), which is part of the **Detect (DE)** function in the NIST CSF 2.0 Core. As described in the framework, DE.CM involves monitoring assets to find anomalies, indicators of compromise, and other potentially adverse events [1][3]. Specifically, Table 1 of the CSF 2.0 Core maps this category under Detect (DE) with the identifier DE.CM [3], and [1] explicitly states: \"Continuous Monitoring (DE.CM): Assets are monitored to find anomalies, indicators of compromise, and other potentially adverse events.\"\n\n[1] NIST.CSWP.29.pdf | 5. Improving Cybersecurity Risk Communication and Integration > Appendix A. CSF Core (page [26, 27])  \n[3] [table] NIST.CSWP.29.pdf | 5. Improving Cybersecurity Risk Communication and Integration > Appendix A. CSF Core (page [20])",
+      "metrics": {
+        "retrieve_ms": 12,
+        "rerank_ms": 553,
+        "llm_ms": 29586,
+        "total_ms": 30151,
+        "input_tokens": 2093,
+        "output_tokens": 1337,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n12",
+      "question": "What does Asset Management (ID.AM) cover?",
+      "outcome": "correct",
+      "rank": 2,
+      "answer": "Asset Management (ID.AM) is defined as the identification and management of the organization's assets—such as data, hardware, software, systems, facilities, services, and people—that enable the achievement of business purposes, consistent with organizational objectives and the risk strategy. [2] It includes specific subcategories: maintaining inventories of hardware [ID.AM-01], software, services, and systems [ID.AM-02], authorized network communication and internal/external data flows [ID.AM-03], services provided by suppliers [ID.AM-04], prioritizing assets based on classification, criticality, resources, and mission impact [ID.AM-05], data and metadata inventories for designated types [ID.AM-07], and managing all systems, hardware, software, services, and data throughout their life cycles [ID.AM-08] [2]. The broader Identify function (ID) emphasizes understanding the organization's current cybersecurity risks by assessing its assets, suppliers, and related risks, enabling prioritization consistent with the risk management strategy and mission needs [4].",
+      "metrics": {
+        "retrieve_ms": 11,
+        "rerank_ms": 596,
+        "llm_ms": 45885,
+        "total_ms": 46493,
+        "input_tokens": 2086,
+        "output_tokens": 2965,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n13",
+      "question": "What online resources complement the CSF?",
+      "outcome": "correct",
+      "rank": 2,
+      "answer": "The online resources that complement the CSF include [1]: an expanding suite of resources such as Quick Start Guides (QSGs) and various tools offering downloadable formats to help organizations automate some of their processes. Additionally, [2] details three specific types of online resources that supplement the CSF: Informative References, which indicate relationships between the Core and various standards, guidelines, regulations, and other content; Implementation Examples, which provide notional, action-oriented steps (using verbs like share, document, develop, perform, monitor, analyze, assess, and exercise) to help achieve Subcategory outcomes; and Quick Start Guides (QSGs), which help organizations understand, adopt, and use the CSF. Moreover, [5] states that a suite of online resources is available through the NIST CSF website, offering additional guidance on practices and controls that could be used to achieve the framework's desired outcomes and intended to help organizations understand, adopt, and use the CSF.",
+      "metrics": {
+        "retrieve_ms": 11,
+        "rerank_ms": 456,
+        "llm_ms": 45134,
+        "total_ms": 45601,
+        "input_tokens": 1596,
+        "output_tokens": 2279,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n14",
+      "question": "What is the annual budget NIST recommends for a cybersecurity team?",
+      "outcome": "correct_refusal",
+      "rank": null,
+      "answer": "I could not find this in the documents.",
+      "metrics": {
+        "retrieve_ms": 13,
+        "rerank_ms": 493,
+        "llm_ms": 12372,
+        "total_ms": 12878,
+        "input_tokens": 827,
+        "output_tokens": 767,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n15",
+      "question": "Which antivirus product does the CSF recommend?",
+      "outcome": "correct_refusal",
+      "rank": null,
+      "answer": "I could not find this in the documents.",
+      "metrics": {
+        "retrieve_ms": 11,
+        "rerank_ms": 509,
+        "llm_ms": 8605,
+        "total_ms": 9125,
+        "input_tokens": 1252,
+        "output_tokens": 631,
+        "cached": false
+      }
+    },
+    {
+      "document": "NIST Cybersecurity Framework 2.0",
+      "id": "n16",
+      "question": "How many employees did NIST survey before writing CSF 2.0?",
+      "outcome": "correct_refusal",
+      "rank": null,
+      "answer": "I could not find this in the documents.",
+      "metrics": {
+        "retrieve_ms": 13,
+        "rerank_ms": 416,
+        "llm_ms": 28568,
+        "total_ms": 28997,
+        "input_tokens": 999,
+        "output_tokens": 1316,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p1",
+      "question": "Which kinetic mechanisms does the unified model cover?",
+      "outcome": "citation_error",
+      "rank": 1,
+      "answer": "The unified model covers three kinetic mechanisms: Michaelis–Menten, substrate-inhibition, and product-inhibition. These correspond to the parameter settings collected in Table 1 [3].",
+      "metrics": {
+        "retrieve_ms": 10,
+        "rerank_ms": 437,
+        "llm_ms": 24417,
+        "total_ms": 24864,
+        "input_tokens": 2155,
+        "output_tokens": 1421,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p2",
+      "question": "What is the architecture of the forward PINN (layers, neurons, activation)?",
+      "outcome": "retrieval_miss",
+      "rank": null,
+      "answer": "The PINN architecture has five hidden layers with fifty neurons each. [1]  \n(Note: the activation function is not specified in the provided context.)",
+      "metrics": {
+        "retrieve_ms": 13,
+        "rerank_ms": 442,
+        "llm_ms": 63844,
+        "total_ms": 64299,
+        "input_tokens": 1788,
+        "output_tokens": 3552,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p3",
+      "question": "Why is the tanh activation used?",
+      "outcome": "correct",
+      "rank": 1,
+      "answer": "The tanh activation function is used because the PINN requires second-order derivatives of the output fields to assemble the residuals of the governing equations, and tanh is smooth, which is necessary for accurate automatic differentiation. Specifically, the text states: \"The network consists of four fully connected hidden layers of forty neurons with tanh activation, chosen because the residuals require the second derivative of the output and the activation must therefore be smooth.\" [1]",
+      "metrics": {
+        "retrieve_ms": 11,
+        "rerank_ms": 452,
+        "llm_ms": 22410,
+        "total_ms": 22873,
+        "input_tokens": 2328,
+        "output_tokens": 947,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p4",
+      "question": "What boundary conditions are imposed at the outer boundary?",
+      "outcome": "incomplete",
+      "rank": 1,
+      "answer": "$$S(1) = 1, \\quad P(1) = 0$$\nare the boundary conditions imposed at the outer boundary χ = 1. [1]",
+      "metrics": {
+        "retrieve_ms": 11,
+        "rerank_ms": 471,
+        "llm_ms": 70242,
+        "total_ms": 70724,
+        "input_tokens": 2570,
+        "output_tokens": 3129,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p5",
+      "question": "How is the loss function of the network built?",
+      "outcome": "retrieval_miss",
+      "rank": null,
+      "answer": "The loss function governing the PINN training is a composite loss that combines multiple residual terms, as detailed in the sources:\n\n- The interior residuals are derived from the governing reaction–diffusion equations (Eqs. 4 and 5) evaluated at interior collocation points $\\chi \\in \\mathcal{F} \\subset (0,1)$. For the substrate and product concentration fields $S_\\theta(\\chi)$ and $P_\\theta(\\chi)$ approximated by the neural network, the residuals are  \n  $$\n  r_S(\\chi; \\theta) = \\frac{d^2 S_\\theta}{d\\chi^2} - \\frac{\\varphi_1^2}{2} N[S_\\theta, P_\\theta], \\quad\n  r_P(\\chi; \\theta) = \\frac{d^2 P_\\theta}{d\\chi^2} + \\frac{\\varphi_2^2}{2} N[S_\\theta, P_\\theta],\n  $$\n  where $N[S, P] = S(\\chi)/D(S, P)$ is the reaction term of Eq. (6). This is given in [1, Eq. (11)].\n\n- The boundary residuals enforce the four boundary conditions corresponding to Eqs. (7) and (8), given by  \n  $$\n  r_1 = \\left.\\frac{dS_\\theta}{d\\chi}\\right|_{\\chi=0}, \\quad\n  r_2 = -\\frac{\\text{Da}_f P_\\theta(0)}{1 + \\text{Da}_f \\left.\\frac{dP_\\theta}{d\\chi}\\right|_{\\chi=0}}, \\quad\n  r_3 = S_\\theta(1) - 1, \\quad\n  r_4 = P_\\theta(1),\n  $$\n  as stated in [1, Eq. (12)]. The normalization of $r_2$ keeps the Robin residual bounded as $\\text{Da}_f$ ranges over orders of magnitude: it tends to $-P_\\theta(0)$ as $\\text{Da}_f \\to \\infty$ (recovering the Dirichlet condition of the clean electrode) and to $\\left.\\frac{dP_\\theta}{d\\chi}\\right|_{\\chi=0}$ as $\\text{Da}_f \\to 0$, so a single expression covers the whole range including both limits.\n\n- The overall loss function is assembled by combining these interior and boundary residuals during training. As stated in [3]: \"The network is trained by minimizing a composite loss assembled from the residuals of the governing equations at a set of interior collocation points and the residual of the boundary conditions.\"\n\n- When the PINN is used for inverse problems—recovering unknown kinetic parameters from noisy concentration measurements—the composite loss additionally includes data terms that measure the discrepancy between the network predictions and the synthetic measurements. As noted in [5]: \"the network weights together with the physics parameters are optimized by minimizing a composite loss comprising the PDE residual, boundary and data terms.\"\n\n- The system-level residual that underlies the physics-informed penalty is defined as  \n  $$\n  R_\\theta(\\chi) = \\frac{d^2 v_\\theta}{d\\chi^2} - \\sigma_i \\varphi_i^2 N[S, P],\n  $$\n  which represents the deviation of the neural network approximation from the model equations and is systematically reduced during training. This is given in [2, Eq. (10)]. The architecture takes the dimensionless distance $\\chi$ as input and returns both concentration fields, $(S_\\theta, P_\\theta) = \\mathcal{A}_\\theta(\\chi)$.\n\nI could not find this in the documents.",
+      "metrics": {
+        "retrieve_ms": 11,
+        "rerank_ms": 504,
+        "llm_ms": 79004,
+        "total_ms": 79520,
+        "input_tokens": 2546,
+        "output_tokens": 6011,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p6",
+      "question": "Why is the product weight w_P needed in the loss?",
+      "outcome": "retrieval_miss",
+      "rank": null,
+      "answer": "The product weight $w_P$ is needed to correct severe gradient imbalances in the loss function. As [1] explains, when the loss is unweighted, “substrate residuals, the product residuals are barely penalized, and the boundary flux $dP/d\\chi |_{\\chi=0}$ – which is the biosensor current, the quantity the model exists to predict – is left poorly determined even while the concentration profiles themselves appear accurate.” [1] further states that weighting the product terms by the inverse square of the scale in Eq. (16), via Eq. (17), “restores both fields to equal footing, the cap being imposed for numerical stability.” The explicit form of Eq. (17) is  \n$$w_P = \\min\\left( \\frac{8(1 + \\alpha)}{(\\varphi_2/2)^2}, 10^4 \\right),$$  \nwhere only the order of magnitude of $w_P$ matters, and Eq. (16) reproduces the computed maximum of $P$ to within 4% for $\\alpha \\in [0.5, 10]$ [1]. Additionally, [5] observes that at $\\varphi_2 = 0.5$ and $\\alpha = 4$, the two concentration fields differ by more than two orders of magnitude, underscoring why the weighting is essential for balanced physics-informed training.",
+      "metrics": {
+        "retrieve_ms": 12,
+        "rerank_ms": 530,
+        "llm_ms": 97859,
+        "total_ms": 98400,
+        "input_tokens": 2233,
+        "output_tokens": 4954,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p7",
+      "question": "Which optimizer and how many epochs are used for the forward network?",
+      "outcome": "correct",
+      "rank": 2,
+      "answer": "The optimizer for the forward network is **Adam**, and the number of training epochs is **8000** [2].",
+      "metrics": {
+        "retrieve_ms": 13,
+        "rerank_ms": 491,
+        "llm_ms": 22214,
+        "total_ms": 22718,
+        "input_tokens": 1876,
+        "output_tokens": 1511,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p8",
+      "question": "How many collocation points do the forward and inverse networks use?",
+      "outcome": "correct",
+      "rank": 1,
+      "answer": "The forward network uses 500 collocation points, and the inverse network uses 800 collocation points. [1]",
+      "metrics": {
+        "retrieve_ms": 17,
+        "rerank_ms": 483,
+        "llm_ms": 16382,
+        "total_ms": 16882,
+        "input_tokens": 2262,
+        "output_tokens": 884,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p9",
+      "question": "How is electrode fouling introduced into the model?",
+      "outcome": "retrieval_miss",
+      "rank": null,
+      "answer": "- Electrode fouling is incorporated through a Robin boundary condition at the electrode, derived from the transport properties of the fouling layer. [$[3]$]  \n- This effect was implemented via the Robin boundary condition (7) rather than as an assumed multiplicative factor. [$[5]$]  \n- The electrode surface accessibility is governed by the dimensionless group $\\text{Da}_f$, derived from the transport properties of the fouling layer, with the perfect-sink condition $P(0) = 0$ recovered in the limit $\\text{Da}_f \\to \\infty$. [$[4]$]",
+      "metrics": {
+        "retrieve_ms": 11,
+        "rerank_ms": 455,
+        "llm_ms": 72385,
+        "total_ms": 72850,
+        "input_tokens": 2055,
+        "output_tokens": 3160,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p10",
+      "question": "What does the dimensionless group Da_f represent physically?",
+      "outcome": "correct",
+      "rank": 1,
+      "answer": "The dimensionless group $Da_f$ represents the ratio of the transport conductance of the fouling film ($D_f/d_f$) to that of the enzyme layer ($D_p/d$); it is therefore fixed by the physical properties of the deposit rather than being a free parameter [1]. It governs the accessibility of the electrode surface through the boundary condition $\\left.\\frac{dP}{d\\chi}\\right|_{\\chi=0} = Da_f\\,P(0)$ in the unified dimensionless framework [5], and its reciprocal $\\rho = 1/Da_f$ is identified as the fouling resistance, which controls how product accumulation due to fouling suppresses the measured signal [4].",
+      "metrics": {
+        "retrieve_ms": 11,
+        "rerank_ms": 519,
+        "llm_ms": 50062,
+        "total_ms": 50593,
+        "input_tokens": 2159,
+        "output_tokens": 2083,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p11",
+      "question": "What is the mean relative error of the PINN over the tabulated stations?",
+      "outcome": "correct",
+      "rank": 1,
+      "answer": "The mean relative error of the PINN result taken over all 68 tabulated stations is $0.09\\%$ [1].",
+      "metrics": {
+        "retrieve_ms": 13,
+        "rerank_ms": 555,
+        "llm_ms": 38914,
+        "total_ms": 39482,
+        "input_tokens": 2403,
+        "output_tokens": 2203,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p12",
+      "question": "Who first developed the physics-informed neural network?",
+      "outcome": "correct",
+      "rank": 1,
+      "answer": "The physics-informed neural network (PINN) was first developed by Raissi et al. [17]. [1]",
+      "metrics": {
+        "retrieve_ms": 11,
+        "rerank_ms": 524,
+        "llm_ms": 49550,
+        "total_ms": 50085,
+        "input_tokens": 2368,
+        "output_tokens": 1970,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p13",
+      "question": "Which semi-analytical methods were used earlier for substrate inhibition?",
+      "outcome": "correct",
+      "rank": 1,
+      "answer": "The semi-analytical methods used earlier for substrate inhibition are the Taylor series method (TSM) and the new homotopy perturbation method (NHPM), as provided by Swaminathan et al. [15]. These methods were employed to derive semi-analytical expressions for both substrate and product concentrations and the biosensor current response under non-Michaelis–Menten kinetics of substrate inhibition. [1] Notably, Rani et al. [16] utilized the Adomian decomposition method (ADM) and TSM, but for product inhibition, not substrate inhibition. [1]",
+      "metrics": {
+        "retrieve_ms": 12,
+        "rerank_ms": 543,
+        "llm_ms": 30304,
+        "total_ms": 30859,
+        "input_tokens": 1865,
+        "output_tokens": 2055,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p14",
+      "question": "What was the funding amount of this study in rupees?",
+      "outcome": "correct_refusal",
+      "rank": null,
+      "answer": "I could not find this in the documents.",
+      "metrics": {
+        "retrieve_ms": 12,
+        "rerank_ms": 461,
+        "llm_ms": 15456,
+        "total_ms": 15929,
+        "input_tokens": 1967,
+        "output_tokens": 643,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p15",
+      "question": "Which GPU model was used to train the networks?",
+      "outcome": "correct_refusal",
+      "rank": null,
+      "answer": "I could not find this in the documents.",
+      "metrics": {
+        "retrieve_ms": 11,
+        "rerank_ms": 496,
+        "llm_ms": 15071,
+        "total_ms": 15578,
+        "input_tokens": 2715,
+        "output_tokens": 880,
+        "cached": false
+      }
+    },
+    {
+      "document": "PINN amperometric biosensor paper (Electrochimica Acta)",
+      "id": "p16",
+      "question": "What is the patient sample size in the clinical trial?",
+      "outcome": "correct_refusal",
+      "rank": null,
+      "answer": "I could not find this in the documents.",
+      "metrics": {
+        "retrieve_ms": 11,
+        "rerank_ms": 462,
+        "llm_ms": 13518,
+        "total_ms": 13991,
+        "input_tokens": 4013,
+        "output_tokens": 822,
+        "cached": false
+      }
+    }
+  ]
 }
