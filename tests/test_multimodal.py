@@ -226,3 +226,14 @@ def test_error_taxonomy_classification():
     unans = {"question": "Which GPU?", "answerable": False}
     assert ev.classify(unans, {"answer": qa.NOT_FOUND, "sources": []}, False, None) == "correct_refusal"
     assert ev.classify(unans, {"answer": "An A100 [1].", "sources": []}, False, None) == "hallucination"
+
+
+def test_reindexing_sample_replaces_it(env):
+    s, client, emb, _, sparse = env
+    for _ in range(2):                                   # what scripts/index_sample.py does on each run
+        for d in store.list_documents(client, s, PUBLIC):
+            if d["owner"] == PUBLIC and d["name"] == "Guide.pdf":
+                store.delete_chunks(client, s, d["doc_id"])
+                store.unregister(client, s, d["doc_id"])
+        ingest.ingest_pdf(client, s, emb, make_paper(), "Guide.pdf", PUBLIC, sparse=sparse)
+    assert [d["name"] for d in store.list_documents(client, s, "anyone")].count("Guide.pdf") == 1

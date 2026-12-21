@@ -30,6 +30,7 @@ def main() -> None:
     for d in store.list_documents(client, s, PUBLIC):          # replace an earlier copy of the same sample
         if d["owner"] == PUBLIC and d["name"] == name:
             store.delete_chunks(client, s, d["doc_id"])
+            store.unregister(client, s, d["doc_id"])      # also drop the old entry from the document list
     if "--chunks" in sys.argv:
         info = ingest.ingest_chunk_file(client, s, emb, path, name, PUBLIC, sparse=sparse)
     else:

@@ -158,6 +158,11 @@ def delete_document(client: QdrantClient, s: Settings, doc_id: str, owner: str) 
     return True
 
 
+def unregister(client: QdrantClient, s: Settings, doc_id: str) -> None:
+    """Remove a document from the list (admin scripts only; the UI uses delete_document)."""
+    client.delete(s.registry_collection, points_selector=[point_id("doc:" + doc_id)])
+
+
 def delete_chunks(client: QdrantClient, s: Settings, doc_id: str) -> None:
     client.delete(s.chunks_collection, points_selector=_doc_chunks(doc_id))
 
