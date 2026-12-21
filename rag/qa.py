@@ -65,6 +65,15 @@ def retrieve(client, s: Settings, emb, question: str, owner: str, doc_ids=None, 
     return docs[:k], {"retrieve_ms": round((t1 - t0) * 1000), "rerank_ms": round((t2 - t1) * 1000)}
 
 
+def strip_stray_refusal(text: str) -> str:
+    """Models sometimes append the refusal sentence after a full, cited answer. Keep the answer, drop it."""
+    text = text.strip()
+    body = text.replace(NOT_FOUND, "").strip()
+    if body and NOT_FOUND in text and re.search(r"\[\d+\]", body) and len(body) > 40:
+        return body
+    return text
+
+
 def answer(client, s: Settings, emb, llm, question: str, owner: str, doc_ids: list[str] | None = None,
            sparse=None, reranker=None, roles=(), fingerprint: str = "") -> dict:
     """fingerprint: anything that changes what the visitor can see (e.g. their document ids), so a cached
@@ -88,7 +97,8 @@ def answer(client, s: Settings, emb, llm, question: str, owner: str, doc_ids: li
                 "section": " > ".join(d.metadata.get("headings") or []) or "(no heading)",
                 "pages": d.metadata.get("pages", []), "text": d.metadata.get("raw_text", "")}
                for i, d in enumerate(docs, 1)]
-    result = {"answer": normalise_math(text.strip()) or NO_ANSWER, "sources": sources, "metrics": metrics}
+    result = {"answer": normalise_math(strip_stray_refusal(text)) or NO_ANSWER, "sources": sources,
+              "metrics": metrics}
     if text.strip():                       # never cache an empty answer
         if len(_CACHE) > 500:
             _CACHE.pop(next(iter(_CACHE)))

@@ -237,3 +237,9 @@ def test_reindexing_sample_replaces_it(env):
                 store.unregister(client, s, d["doc_id"])
         ingest.ingest_pdf(client, s, emb, make_paper(), "Guide.pdf", PUBLIC, sparse=sparse)
     assert [d["name"] for d in store.list_documents(client, s, "anyone")].count("Guide.pdf") == 1
+
+
+def test_stray_refusal_is_removed_from_full_answers():
+    full = "GV.SC covers supply chain risk management [1].\n\nI could not find this in the documents."
+    assert qa.strip_stray_refusal(full) == "GV.SC covers supply chain risk management [1]."
+    assert qa.strip_stray_refusal(qa.NOT_FOUND) == qa.NOT_FOUND          # a real refusal stays
