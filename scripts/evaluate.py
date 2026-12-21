@@ -33,6 +33,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 warnings.filterwarnings("ignore")
+try:                                                # read .env first, so the live index address is known
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+except ImportError:
+    pass
 LIVE_URL = os.environ.get("QDRANT_URL")
 os.environ["QDRANT_URL"] = ""                      # evaluate in a throw-away local index
 os.environ["QDRANT_PATH"] = tempfile.mkdtemp(prefix="docrag_eval_")
