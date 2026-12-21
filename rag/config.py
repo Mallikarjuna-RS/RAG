@@ -49,8 +49,18 @@ class Settings:
     qdrant_url: str | None = field(default_factory=lambda: secret("QDRANT_URL"))
     qdrant_api_key: str | None = field(default_factory=lambda: secret("QDRANT_API_KEY"))
     qdrant_path: str = field(default_factory=lambda: secret("QDRANT_PATH", "qdrant_local"))
-    chunks_collection: str = field(default_factory=lambda: secret("QDRANT_COLLECTION", "docrag_chunks"))
-    registry_collection: str = field(default_factory=lambda: secret("QDRANT_REGISTRY", "docrag_documents"))
+    # v2 collections hold a dense vector AND a BM25 sparse vector per chunk (hybrid search)
+    chunks_collection: str = field(default_factory=lambda: secret("QDRANT_COLLECTION", "docrag_chunks_v2"))
+    registry_collection: str = field(default_factory=lambda: secret("QDRANT_REGISTRY", "docrag_documents_v2"))
+    # "hybrid" = BM25 keyword search + dense search fused with RRF in Qdrant; "dense" = embeddings only
+    retrieval_mode: str = field(default_factory=lambda: secret("RETRIEVAL_MODE", "hybrid").lower())
+    sparse_model: str = field(default_factory=lambda: secret("SPARSE_MODEL", "Qdrant/bm25"))
+    # multimodal: a vision model reads pages with equations/figures -> LaTeX equations + figure descriptions
+    vision: bool = field(default_factory=lambda: secret("VISION", "1") == "1")
+    vision_models: tuple = field(default_factory=lambda: tuple(m.strip() for m in secret(
+        "VISION_MODELS", "nvidia/nemotron-3.5-super-vl-120b-a12b,qwen/qwen4-35b-a3b,nvidia/nemotron-3-nano-omni-30b-a3b-reasoning").split(",")
+        if m.strip()))
+    max_vision_pages: int = field(default_factory=lambda: _int("MAX_VISION_PAGES", 20))
     # limits for public uploads (every page and question spends NVIDIA credits)
     max_pages: int = field(default_factory=lambda: _int("MAX_PAGES", 100))
     max_mb: int = field(default_factory=lambda: _int("MAX_UPLOAD_MB", 20))

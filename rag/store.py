@@ -14,12 +14,16 @@ import time
 import uuid
 
 from qdrant_client import QdrantClient
-from qdrant_client.models import (Distance, FieldCondition, Filter, MatchAny, MatchValue, PayloadSchemaType,
-                                  PointStruct, Range, VectorParams)
+from qdrant_client.models import (Distance, FieldCondition, Filter, MatchAny, MatchValue, Modifier,
+                                  PayloadSchemaType, PointStruct, Range, SparseVectorParams, VectorParams)
 
 from .config import PUBLIC, Settings
 
-MANIFEST_ID = str(uuid.uuid5(uuid.NAMESPACE_URL, "docrag:manifest"))
+DENSE, SPARSE = "dense", "sparse"          # vector names inside each chunk point
+
+
+def manifest_id(s: Settings) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"docrag:manifest:{s.chunks_collection}"))
 
 
 def get_client(s: Settings) -> QdrantClient:
@@ -34,9 +38,14 @@ def point_id(chunk_id: str) -> str:
 
 
 def ensure_collections(client: QdrantClient, s: Settings, model_name: str, dim: int) -> None:
-    """Create both collections on first run; refuse to mix vectors from a different embedding model."""
+    """Create both collections on first run; refuse to mix vectors from a different embedding model.
+
+    Every chunk point has a named dense vector and a named BM25 sparse vector (IDF computed by Qdrant),
+    so the same collection serves dense-only and hybrid search."""
     if not client.collection_exists(s.chunks_collection):
-        client.create_collection(s.chunks_collection, vectors_config=VectorParams(size=dim, distance=Distance.COSINE))
+        client.create_collection(s.chunks_collection,
+                                 vectors_config={DENSE: VectorParams(size=dim, distance=Distance.COSINE)},
+                                 sparse_vectors_config={SPARSE: SparseVectorParams(modifier=Modifier.IDF)})
     if not client.collection_exists(s.registry_collection):
         client.create_collection(s.registry_collection, vectors_config=VectorParams(size=1, distance=Distance.DOT))
     # Qdrant Cloud refuses filters on un-indexed fields, so index every field we filter on
@@ -51,13 +60,24 @@ def ensure_collections(client: QdrantClient, s: Settings, model_name: str, dim: 
             client.create_payload_index(coll, key, typ)
         except Exception:  # noqa: BLE001 - already exists, or local mode (indexes not needed there)
             pass
-    found = client.retrieve(s.registry_collection, [MANIFEST_ID], with_payload=True)
+    mid = manifest_id(s)
+    found = client.retrieve(s.registry_collection, [mid], with_payload=True)
     if not found:
-        client.upsert(s.registry_collection, [PointStruct(id=MANIFEST_ID, vector=[0.0],
-                                                          payload={"kind": "manifest", "model": model_name, "dim": dim})])
+        client.upsert(s.registry_collection, [PointStruct(id=mid, vector=[0.0], payload={
+            "kind": "manifest", "collection": s.chunks_collection, "model": model_name, "dim": dim})])
     elif (found[0].payload.get("model"), found[0].payload.get("dim")) != (model_name, dim):
         raise RuntimeError(f"Index was built with {found[0].payload.get('model')} but the app uses {model_name}. "
-                           f"Use the same NVIDIA_EMBED_MODEL, or a new QDRANT_COLLECTION name.")
+                           f"Use the same embedding model, or a new QDRANT_COLLECTION name.")
+
+
+def vector_store(client: QdrantClient, s: Settings, emb, sparse=None):
+    """LangChain view of the chunk collection: hybrid (dense + BM25, fused by Qdrant with RRF) when a sparse
+    model is given, otherwise dense only."""
+    from langchain_qdrant import QdrantVectorStore, RetrievalMode
+    mode = RetrievalMode.HYBRID if sparse is not None else RetrievalMode.DENSE
+    return QdrantVectorStore(client=client, collection_name=s.chunks_collection, embedding=emb,
+                             sparse_embedding=sparse, retrieval_mode=mode, vector_name=DENSE,
+                             sparse_vector_name=SPARSE, validate_collection_config=False)
 
 
 # ------------------------------------------------------------------ filters

@@ -7,4 +7,5 @@ langchain-nvidia-ai-endpoints==1.5.0
 langchain-qdrant==1.2.0
 qdrant-client==1.15.1
 fastembed==0.10.0
+requests==2.34.2
 python-dotenv==1.2.3

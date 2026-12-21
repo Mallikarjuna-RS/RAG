@@ -6,6 +6,10 @@ A retrieval-augmented generation (RAG) app: upload a PDF, ask questions, and get
 
 ## What it does
 
+- **Multimodal:** pages with equations or figures are read by an NVIDIA vision-language model. Equations become LaTeX (rendered as formatted maths in the chat) and figures get text descriptions, so both can be searched and cited. If the vision service is unavailable, the PDF is still indexed as text.
+- **Hybrid search:** every chunk has a dense vector (BAAI bge-base) and a BM25 sparse vector; Qdrant fuses both rankings with Reciprocal Rank Fusion. Set `RETRIEVAL_MODE=dense` to compare.
+- **Chat:** a New chat button; your uploads stay available in your browser after a reload (private cookie, never in the URL) until they are deleted after 24 hours.
+
 - **Upload any text PDF.** Limits: 100 pages, 20 MB, 3 uploads per visitor per day.
 - **Keeps the document's structure.** Headings become section paths (for example `3 Results > 3.1 Current Density`). A table stays in one piece, or is split by rows with its header repeated in each part.
 - **Every answer cites its sources** `[1] [2]`. You can open each source to see its section, pages and text.

@@ -3,19 +3,22 @@
 Run locally:  streamlit run streamlit_app.py
 Secrets (Streamlit Cloud > App settings > Secrets, or a local .env):
   NVIDIA_API_KEY, QDRANT_URL, QDRANT_API_KEY   (required in the cloud)
-  EMBED_PROVIDER (local|nvidia), LOCAL_EMBED_MODEL, NVIDIA_EMBED_MODEL, NVIDIA_CHAT_MODEL, SAMPLE_QUESTIONS, GITHUB_URL   (optional)
+  EMBED_PROVIDER (local|nvidia), LOCAL_EMBED_MODEL, NVIDIA_EMBED_MODEL, NVIDIA_CHAT_MODEL,
+  RETRIEVAL_MODE (hybrid|dense), VISION (1|0), VISION_MODELS, SAMPLE_QUESTIONS, GITHUB_URL   (optional)
 """
 from __future__ import annotations
 
+import hashlib
 import logging
+import re
 import time
 import uuid
 
 import streamlit as st
 
-from rag import ingest, qa, store
+from rag import ingest, qa, store, vision
 from rag.config import PUBLIC, Settings, secret
-from rag.models import get_embeddings, get_llm
+from rag.models import get_embeddings, get_llm, get_sparse
 
 st.set_page_config(page_title="DocRAG · Chat with your PDFs", page_icon="📄", layout="wide")
 log = logging.getLogger("docrag")
@@ -38,18 +41,18 @@ def resources():
     emb, model_name = get_embeddings(S)
     client = store.get_client(S)
     store.ensure_collections(client, S, model_name, len(emb.embed_query("dimension probe")))
-    return client, emb, get_llm(S)
+    return client, emb, get_llm(S), get_sparse(S)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def hourly_cleanup() -> int:
     """Runs at most once an hour per server: deletes visitor uploads older than the time limit."""
-    client, _, _ = resources()
+    client, _, _, _ = resources()
     return store.cleanup_expired(client, S)
 
 
 try:
-    client, emb, llm = resources()
+    client, emb, llm, sparse = resources()
     hourly_cleanup()
 except Exception as e:  # noqa: BLE001
     log.exception("startup failed")
@@ -57,7 +60,25 @@ except Exception as e:  # noqa: BLE001
     st.stop()
 
 ss = st.session_state
-ss.setdefault("sid", uuid.uuid4().hex)          # this browser tab's private id (not put in the URL: links stay safe to share)
+
+# ------------------------------------------------------- visitor identity
+# A random id kept in a first-party browser cookie, so uploads come back after a reload (until they expire).
+# It is never put in the URL, so shared links never expose anyone's documents.
+COOKIE = "docrag_visitor"
+
+
+def visitor_id() -> str:
+    try:
+        raw = st.context.cookies.get(COOKIE, "")
+    except Exception:  # noqa: BLE001 - no browser context (tests)
+        raw = ""
+    if not (isinstance(raw, str) and re.fullmatch(r"[0-9a-f]{32}", raw)):
+        raw = ss.setdefault("new_visitor", uuid.uuid4().hex)
+        ss.cookie_to_set = raw                     # written by a tiny script at the end of the sidebar
+    return "v-" + hashlib.sha256(raw.encode()).hexdigest()[:24]
+
+
+ss.sid = visitor_id()
 ss.setdefault("messages", [])
 ss.setdefault("processed", set())
 ss.setdefault("q_times", [])
@@ -81,8 +102,13 @@ def upload_section() -> None:
     with st.status(f"Indexing **{f.name}**", expanded=True) as status:
         bar = st.progress(0.0, text="Starting…")
         try:
+            reader = None
+            if S.vision and not S.fake:
+                def reader(path, doc_id, page_sections, progress):
+                    return vision.describe_pdf(path, doc_id, page_sections, S, progress=progress)
             info = ingest.ingest_pdf(client, S, emb, f.getvalue(), f.name, ss.sid,
-                                     progress=lambda stage, frac: bar.progress(frac, text=stage))
+                                     progress=lambda stage, frac: bar.progress(frac, text=stage),
+                                     sparse=sparse, vision=reader)
         except ingest.UploadError as e:
             ss.upload_error = (f.name, str(e))
             info = None
@@ -97,7 +123,11 @@ def upload_section() -> None:
     if info is None:
         st.rerun()                                  # the reason is shown below the uploader (see upload_section)
     ss.scope = info["doc_id"]
-    st.toast(f"{info['name']}: {info['pages']} pages, {info['chunks']} sections indexed in {info['seconds']} s", icon="✅")
+    extras = f", {info.get('equations', 0)} equations, {info.get('figures', 0)} figures" if S.vision else ""
+    st.toast(f"{info['name']}: {info['pages']} pages, {info['chunks']} sections{extras} indexed in "
+             f"{info['seconds']} s", icon="✅")
+    if S.vision and info.get("vision_pages") and not (info.get("equations") or info.get("figures")):
+        st.toast("The vision model was unavailable, so equations and figures were indexed as plain text.", icon="⚠️")
     st.rerun()
 
 
@@ -110,8 +140,9 @@ def documents_section(docs: list[dict]) -> None:
         mine = d["owner"] != PUBLIC
         left, right = st.columns([5, 1], vertical_alignment="center")
         tag = "Your upload" if mine else "Sample"
+        extra = "".join(f" · {d[k]} {k}" for k in ("equations", "figures") if d.get(k))
         left.markdown(f"{'📄' if mine else '📘'} **{d['name']}**  \n"
-                      f"<small>{tag} · {d['pages']} pages · {d['chunks']} sections</small>", unsafe_allow_html=True)
+                      f"<small>{tag} · {d['pages']} pages · {d['chunks']} sections{extra}</small>", unsafe_allow_html=True)
         if mine and right.button("", icon=":material/delete:", key=f"del-{d['doc_id']}",
                                  help="Delete this document"):
             store.delete_document(client, S, d["doc_id"], ss.sid)
@@ -128,9 +159,15 @@ def scope_section(docs: list[dict]) -> list[str] | None:
     return None if ss.scope == "all" else [ss.scope]
 
 
+def new_chat() -> None:
+    ss.messages = []
+
+
 with st.sidebar:
     st.title("📄 DocRAG")
     st.caption("Ask questions about PDFs. Every answer cites the section and page it came from.")
+    st.button("New chat", icon=":material/edit_square:", on_click=new_chat, width="stretch",
+              disabled=not ss.messages, key="new-chat-sidebar")
     upload_section()
     st.divider()
     docs = store.list_documents(client, S, ss.sid)
@@ -140,16 +177,19 @@ with st.sidebar:
     with st.expander("How it works"):
         st.markdown(
             "1. **Parse**: the PDF is read with its headings, sub-sections and tables.\n"
-            "2. **Chunk**: text is split by section; each piece keeps its heading path; tables stay whole.\n"
-            "3. **Embed**: an open embedding model (BAAI bge-base) turns each piece into a vector, stored in Qdrant.\n"
-            "4. **Retrieve**: your question finds the 5 most relevant pieces.\n"
-            "5. **Answer**: an NVIDIA LLM answers **only** from those pieces, citing them as [1], [2]...")
-    st.caption(f"🔒 Your uploads are visible only to you and are deleted after {S.ttl_hours} hours. "
-               "Refreshing the page starts a new session.")
+            "2. **See**: pages with equations or figures are read by an NVIDIA vision model, which turns "
+            "equations into LaTeX and describes figures.\n"
+            "3. **Chunk**: text is split by section; each piece keeps its heading path; tables stay whole.\n"
+            "4. **Index**: each piece gets a meaning vector (BAAI bge-base) and a BM25 keyword vector in Qdrant.\n"
+            "5. **Retrieve**: hybrid search (keywords + meaning, fused with RRF) finds the 5 most relevant pieces.\n"
+            "6. **Answer**: an NVIDIA LLM answers **only** from those pieces, citing them as [1], [2]...")
+    st.caption(f"🔒 Your uploads are visible only to you, stay available in this browser after a reload, "
+               f"and are deleted after {S.ttl_hours} hours.")
     st.caption(f"[Source code on GitHub]({secret('GITHUB_URL') or 'https://github.com/Mallikarjuna-RS/RAG'})")
-    if ss.messages and st.button("Clear chat"):
-        ss.messages = []
-        st.rerun()
+    if ss.get("cookie_to_set"):                    # set once; read back by st.context.cookies on the next load
+        st.html(f"<script>if (!document.cookie.split('; ').some(c => c.startsWith('{COOKIE}='))) "
+                f"{{ document.cookie = '{COOKIE}={ss.cookie_to_set}; max-age=2592000; path=/; SameSite=Lax'; }}"
+                f"</script>", unsafe_allow_javascript=True)
 
 
 # ------------------------------------------------------------------- chat
@@ -159,9 +199,13 @@ def render_sources(sources: list[dict]) -> None:
     with st.expander(f"Sources ({len(sources)})"):
         for s_ in sources:
             pages = ", ".join(map(str, s_["pages"])) or "?"
-            st.markdown(f"**[{s_['n']}] {s_['document']}** · {s_['section']} · page {pages}")
-            snippet = s_["text"][:400] + ("…" if len(s_["text"]) > 400 else "")
-            st.caption(snippet)
+            badge = {"equation": " · 🧮 equation", "figure": " · 🖼️ figure", "table": " · table"}.get(s_.get("kind"), "")
+            st.markdown(f"**[{s_['n']}] {s_['document']}** · {s_['section']} · page {pages}{badge}")
+            if s_.get("kind") == "equation":
+                st.markdown(s_["text"])               # rendered LaTeX
+            else:
+                snippet = s_["text"][:400] + ("…" if len(s_["text"]) > 400 else "")
+                st.caption(snippet.replace("$", "\\$"))
 
 
 def ask(question: str) -> None:
@@ -175,7 +219,7 @@ def ask(question: str) -> None:
     ss.q_times.append(now)
     try:
         t0 = time.time()
-        r = qa.answer(client, S, emb, llm, question, ss.sid, scope)
+        r = qa.answer(client, S, emb, llm, question, ss.sid, scope, sparse=sparse)
         r["seconds"] = round(time.time() - t0, 1)
     except Exception:  # noqa: BLE001
         log.exception("answer failed")
@@ -184,8 +228,12 @@ def ask(question: str) -> None:
                         "seconds": r.get("seconds")})
 
 
-st.title("Chat with your PDFs")
-st.caption("Answers come **only** from the documents, with numbered citations to the section and page.")
+head, btn = st.columns([5, 1], vertical_alignment="bottom")
+head.title("Chat with your PDFs")
+btn.button("New chat", icon=":material/edit_square:", on_click=new_chat, disabled=not ss.messages,
+           key="new-chat-main", width="stretch")
+st.caption("Answers come **only** from the documents, with numbered citations to the section and page. "
+           "Equations are shown as formatted maths.")
 
 if not ss.messages:
     if docs:

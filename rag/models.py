@@ -6,6 +6,7 @@ import re
 
 import numpy as np
 from langchain_core.embeddings import Embeddings
+from langchain_qdrant import SparseEmbeddings, SparseVector
 
 from .config import Settings
 
@@ -67,11 +68,40 @@ def get_embeddings(s: Settings):
     return NVIDIAEmbeddings(model=s.embed_model, api_key=s.nvidia_api_key, truncate="END"), s.embed_model
 
 
+class FakeSparse(SparseEmbeddings):
+    """Hashed term counts as a sparse vector; offline tests only (stands in for BM25)."""
+
+    def _v(self, s: str):
+        counts: dict[int, float] = {}
+        for t in re.findall(r"[a-z0-9.]+", s.lower()):
+            k = int(hashlib.md5(t.encode()).hexdigest(), 16) % 100_000
+            counts[k] = counts.get(k, 0.0) + 1.0
+        return SparseVector(indices=list(counts), values=list(counts.values()))
+
+    def embed_documents(self, texts):
+        return [self._v(t) for t in texts]
+
+    def embed_query(self, text):
+        return self._v(text)
+
+
+def get_sparse(s: Settings):
+    """BM25 sparse vectors for hybrid search (Qdrant/bm25 via fastembed), or None in dense-only mode."""
+    if s.retrieval_mode != "hybrid":
+        return None
+    if s.fake:
+        return FakeSparse()
+    import os
+    from langchain_qdrant import FastEmbedSparse
+    return FastEmbedSparse(model_name=s.sparse_model, cache_dir=os.path.join(os.path.expanduser("~"), ".cache", "fastembed"))
+
+
 def get_llm(s: Settings):
     if s.fake:
         return FakeLLM()
     from langchain_nvidia_ai_endpoints import ChatNVIDIA
-    return ChatNVIDIA(model=s.chat_model, api_key=s.nvidia_api_key, temperature=0, max_completion_tokens=4096)
+    return ChatNVIDIA(model=s.chat_model, api_key=s.nvidia_api_key, temperature=0, max_completion_tokens=16384,
+                      timeout=180)  # reasoning model: room to think AND answer; slow answers allowed
 
 
 def to_text(content) -> str:
